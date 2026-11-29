@@ -265,6 +265,37 @@ describe('filtering and sorting', () => {
         ])
       );
     });
+
+    it('shows no tests when filtering flaky on a report without flaky tests', () => {
+      controller.interaction({ filterOnStatus: 'flaky' });
+      expect(controller.state.tests).toStrictEqual([]);
+    });
+  });
+
+  describe('filterOnStatus flaky', () => {
+    let flakyController: ReportController;
+
+    beforeEach(() => {
+      const reportBuilder = new TestReportBuilder(REPORT_ID, REPORT_GENERATED_BY);
+      reportBuilder.merge(
+        'http://localhost/flaky.html',
+        createTestResults({
+          tests: [
+            { name: 'stable', status: 'passed', duration: 1 },
+            { name: 'recovered', status: 'passed', duration: 2, flaky: true, retries: 1 }
+          ]
+        })
+      );
+      reportBuilder.finalize();
+      flakyController = new ReportController();
+      flakyController.connect(vi.fn());
+      flakyController.interaction({ report: reportBuilder.report });
+    });
+
+    it('shows only flaky tests when filtering on flaky', () => {
+      flakyController.interaction({ filterOnStatus: 'flaky' });
+      expect(flakyController.state.tests).toMatchObject([{ name: 'recovered', flaky: true, retries: 1 }]);
+    });
   });
 
   describe('search', () => {

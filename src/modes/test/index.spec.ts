@@ -243,6 +243,24 @@ describe('test()', () => {
     });
   });
 
+  describe('completion log', () => {
+    it('includes the flaky count when the run has flaky tests', async () => {
+      setupHappyPath({ passed: 5, failed: 0, tests: 5, flaky: 2 });
+      await runTest(makeConfig());
+      expect(logger.info).toHaveBeenCalledWith(
+        expect.objectContaining({ message: expect.stringContaining('flaky=2') as string })
+      );
+    });
+
+    it('omits the flaky count when the run has no flaky tests', async () => {
+      setupHappyPath({ passed: 5, failed: 0, tests: 5 });
+      await runTest(makeConfig());
+      expect(logger.info).not.toHaveBeenCalledWith(
+        expect.objectContaining({ message: expect.stringContaining('flaky=') as string })
+      );
+    });
+  });
+
   describe('error handling', () => {
     it('calls logger.error when Server.start rejects', async () => {
       setupHappyPath();

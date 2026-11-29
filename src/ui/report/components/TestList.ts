@@ -14,6 +14,16 @@ function statusTag(status: string): string {
     : `<ui5-tag design="None">${escapeHtml(status)}</ui5-tag>`;
 }
 
+function flakyTag(test: TestAndBreadcrumbs): string {
+  if (!test.flaky) return '';
+  const retries = test.retries ?? 0;
+  if (retries === 0) {
+    return `<ui5-tag design="Critical">flaky</ui5-tag>`;
+  }
+  const retryLabel = retries === 1 ? 'retry' : 'retries';
+  return `<ui5-tag design="Critical">flaky (${retries} ${retryLabel})</ui5-tag>`;
+}
+
 function renderBreadcrumbs(test: TestAndBreadcrumbs): string {
   if (test[BREADCRUMBS].length === 0) return '';
   const items = test[BREADCRUMBS].map(
@@ -160,7 +170,7 @@ export function renderTestListBody(state: State, settings: Settings): string {
       ${breadcrumbs}
       <span class="test-name">${escapeHtml(test.name)}</span>
     </div>
-    <div class="test-row-status">${statusTag(test.status)}</div>
+    <div class="test-row-status">${flakyTag(test)}${statusTag(test.status)}</div>
   </div>
   <div class="test-row-details" data-index="${index}" style="display:none">
     ${details}

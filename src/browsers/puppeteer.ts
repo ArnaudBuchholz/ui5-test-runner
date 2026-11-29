@@ -22,6 +22,7 @@ export const factory = async (configuration: Configuration, signal: AbortSignal)
   let basicAuthentication: BrowserSettings['basicAuthentication'];
   let deviceName: BrowserSettings['device'];
   let isolation: BrowserSettings['isolation'];
+  const disconnectController = new AbortController();
 
   const launchAndInstallIfNeeded = async (settings: BrowserSettings): Promise<BrowserCapabilities> => {
     const target = settings.browser ?? 'chrome';
@@ -60,6 +61,7 @@ export const factory = async (configuration: Configuration, signal: AbortSignal)
         throw error;
       }
     }
+    browser.on('disconnected', () => disconnectController.abort());
     return {
       browserName: target,
       browserVersion: await browser.version()
@@ -78,6 +80,7 @@ export const factory = async (configuration: Configuration, signal: AbortSignal)
       const { pageId } = settings;
       let page: Page | undefined;
       let context: BrowserContext | undefined;
+      const windowCrashController = new AbortController();
       if (isolation === 'context') {
         if (isFirstWindow) {
           isFirstWindow = false;
@@ -113,6 +116,7 @@ export const factory = async (configuration: Configuration, signal: AbortSignal)
         ?.on('console', (message) => {
           handleConsoleMessage(message.type(), message.text(), pageId);
         })
+        ?.on('error', () => windowCrashController.abort())
         ?.on('response', (response) => {
           const request = response.request();
           handleNetworkResponse(
@@ -132,6 +136,7 @@ export const factory = async (configuration: Configuration, signal: AbortSignal)
       }
       await page?.goto(settings.url, { waitUntil: 'domcontentloaded' });
       return {
+        crashed: AbortSignal.any([disconnectController.signal, windowCrashController.signal]),
         async eval(script: string) {
           return await page?.evaluate(script);
         },

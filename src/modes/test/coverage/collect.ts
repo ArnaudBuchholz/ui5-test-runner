@@ -60,3 +60,11 @@ export const collect = async (configuration: Configuration, pageContext: PageCon
   await FileSystem.writeFile(filePath, JSON.stringify(data));
   logger.debug({ source: 'coverage', pageId, message: `Coverage collected for ${url}`, data: { filePath } });
 };
+
+export const removeCollected = async (configuration: Configuration, pageId: number): Promise<void> => {
+  if (!configuration.coverage) {
+    return;
+  }
+  const filePath = Path.join(configuration.coverageTempDir, `${pageId}.json`);
+  await FileSystem.rm(filePath, { force: true });
+};

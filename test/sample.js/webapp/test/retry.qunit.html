@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta http-equiv="Cache-control" content="no-cache, no-store, must-revalidate" />
+		<meta http-equiv="Pragma" content="no-cache" />
+		<meta http-equiv="expires" content="0" />
+		<meta charset="utf-8" />
+		<title>Retry fixture for the UI5 Application: sample.js</title>
+		<link rel="stylesheet" type="text/css" href="../resources/sap/ui/thirdparty/qunit-2.css" />
+		<script src="../resources/sap/ui/thirdparty/qunit-2.js"></script>
+		<script>
+			QUnit.test("always pass (before)", function (assert) {
+				assert.ok(true, "always pass");
+			});
+			QUnit.test("passes only after a retry", function (assert) {
+				// The runner injects the current 0-based retry attempt into the page config
+				// (window['ui5-test-runner'].config.retryAttempt): 0 on the first run, 1 on the
+				// first retry, and so on. This fixture fails on the first attempt and passes on
+				// any retry, so a run with --retry >= 1 recovers and the test is reported flaky.
+				// Unlike a cookie/localStorage sentinel this needs no cross-load state, so it is
+				// immune to browser isolation and needs no extra server.
+				var config = (window["ui5-test-runner"] || {}).config || {};
+				var retryAttempt = config.retryAttempt;
+				assert.ok(retryAttempt > 0, "attempt " + retryAttempt + " should be a retry (> 0)");
+			});
+			QUnit.test("always pass (after)", function (assert) {
+				assert.ok(true, "always pass");
+			});
+		</script>
+	</head>
+	<body>
+		<div id="qunit"></div>
+		<div id="qunit-fixture"></div>
+	</body>
+</html>

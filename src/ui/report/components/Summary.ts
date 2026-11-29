@@ -48,6 +48,8 @@ export function renderSummary(state: State): string {
 
   const otherCount = summary.pending + summary.other;
   const otherTag = otherCount > 0 ? `<ui5-tag design="None">${otherCount} other</ui5-tag>` : '';
+  const flakyCount = summary.flaky ?? 0;
+  const flakyTag = flakyCount > 0 ? `<ui5-tag design="Critical">${flakyCount} flaky</ui5-tag>` : '';
 
   return `<ui5-panel id="summaryPanel" collapsed no-animation="true">
   <div slot="header" class="panel-header">
@@ -83,6 +85,7 @@ export function renderSummary(state: State): string {
         <ui5-tag design="Negative">${summary.failed} failed</ui5-tag>
         <ui5-tag design="Neutral">${summary.skipped} skipped</ui5-tag>
         ${otherTag}
+        ${flakyTag}
       </div>
     </div>
   </div>

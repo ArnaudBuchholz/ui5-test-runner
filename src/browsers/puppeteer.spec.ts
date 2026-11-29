@@ -31,6 +31,7 @@ const makeContext = (page: ReturnType<typeof makePage>) => ({
 
 const makeBrowser = (page: ReturnType<typeof makePage>, context = makeContext(page)) => ({
   version: vi.fn().mockResolvedValue('120.0.0'),
+  on: vi.fn().mockReturnThis(),
   pages: vi.fn().mockResolvedValue([page]),
   newPage: vi.fn().mockResolvedValue(page),
   createBrowserContext: vi.fn().mockResolvedValue(context),
@@ -202,4 +203,49 @@ it('opens windows as tabs without a browser context when isolation is none', asy
   await instance.newWindow({ pageId: 1, scripts: [], url: 'https://example.test/a' });
 
   expect(browser.createBrowserContext).not.toHaveBeenCalled();
+});
+
+it('aborts the window crashed signal when the browser disconnects', async () => {
+  const page = makePage();
+  const browser = makeBrowser(page);
+  npmImportSpy.mockResolvedValue({ launch: vi.fn().mockResolvedValue(browser) });
+
+  const instance = await factory(NO_CONFIGURATION, ABORT_SIGNAL);
+  await instance.setup({});
+  const window = await instance.newWindow({ pageId: 1, scripts: [], url: 'https://example.test/a' });
+  const disconnectHandler = browser.on.mock.calls.find(([event]) => event === 'disconnected')![1] as () => void;
+  disconnectHandler();
+
+  expect(window.crashed?.aborted).toBe(true);
+});
+
+it('aborts the window crashed signal when the page emits an error', async () => {
+  const page = makePage();
+  const browser = makeBrowser(page);
+  npmImportSpy.mockResolvedValue({ launch: vi.fn().mockResolvedValue(browser) });
+
+  const instance = await factory(NO_CONFIGURATION, ABORT_SIGNAL);
+  await instance.setup({});
+  const window = await instance.newWindow({ pageId: 1, scripts: [], url: 'https://example.test/a' });
+  const errorHandler = page.on.mock.calls.find(([event]) => event === 'error')![1] as () => void;
+  errorHandler();
+
+  expect(window.crashed?.aborted).toBe(true);
+});
+
+it('does not abort a sibling window crashed signal when one page emits an error', async () => {
+  const pageA = makePage();
+  const pageB = makePage();
+  const browser = makeBrowser(pageA);
+  browser.newPage.mockResolvedValue(pageB);
+  npmImportSpy.mockResolvedValue({ launch: vi.fn().mockResolvedValue(browser) });
+
+  const instance = await factory(NO_CONFIGURATION, ABORT_SIGNAL);
+  await instance.setup({});
+  await instance.newWindow({ pageId: 1, scripts: [], url: 'https://example.test/a' });
+  const windowB = await instance.newWindow({ pageId: 2, scripts: [], url: 'https://example.test/b' });
+  const pageAErrorHandler = pageA.on.mock.calls.find(([event]) => event === 'error')![1] as () => void;
+  pageAErrorHandler();
+
+  expect(windowB.crashed?.aborted).toBe(false);
 });

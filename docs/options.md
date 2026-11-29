@@ -91,6 +91,7 @@ relations:
 |[parallel](options/parallel.md)|--parallel|-p|integer|number of parallel executions|
 |[port](options/port.md)|--port||integer|Port the local web server listens on; 0 allocates a free port automatically|
 |[reportDir](options/reportDir.md)|--report-dir|-r|fs-entry|directory to output test reports|
+|[retry](options/retry.md)|--retry||integer|re-run a page that fails for any reason up to N times, reporting it flaky if a later attempt passes|
 |[screenshot](options/screenshot.md)|--screenshot||boolean|take a screenshot after every OPA assertion|
 |[screenshotOnFailure](options/screenshotOnFailure.md)|--screenshot-on-failure||boolean|take a screenshot when a test fails|
 |[screenshotTimeout](options/screenshotTimeout.md)|--screenshot-timeout||timeout|maximum time allowed to take a screenshot|

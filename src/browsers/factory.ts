@@ -133,6 +133,7 @@ const wrapWindow = (innerWindow: IWindow, source: Driver, pageId: number, onClos
   let isClosed = false;
 
   return {
+    crashed: innerWindow.crashed,
     async eval(script) {
       logger.debug({ source, message: 'eval', pageId, data: { script } });
       try {

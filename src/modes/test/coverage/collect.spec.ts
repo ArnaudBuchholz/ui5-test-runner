@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { FileSystem, Path, logger } from '../../../platform/index.js';
 import type { Configuration } from '../../../configuration/Configuration.js';
 import type { PageContext } from '../PageContext.js';
-import { collect } from './collect.js';
+import { collect, removeCollected } from './collect.js';
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -123,5 +123,18 @@ describe('when coverageSourceDir is set', () => {
     >;
     expect.assert(written[absoluteKey] !== undefined);
     expect(written[absoluteKey].path).toBe(absoluteKey);
+  });
+});
+
+describe('removeCollected', () => {
+  it('removes the coverage file for the given page', async () => {
+    vi.mocked(Path.join).mockReturnValue(`${COVERAGE_TEMP_DIR}/5.json`);
+    await removeCollected(BASE_CONFIGURATION, 5);
+    expect(FileSystem.rm).toHaveBeenCalledWith(`${COVERAGE_TEMP_DIR}/5.json`, { force: true });
+  });
+
+  it('does nothing when coverage is disabled', async () => {
+    await removeCollected({ coverage: false } as unknown as Configuration, 5);
+    expect(FileSystem.rm).not.toHaveBeenCalled();
   });
 });
