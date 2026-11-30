@@ -157,6 +157,18 @@ describe('cross-option validation', () => {
     expect(capturedError.message).toStrictEqual('invalid use of startWaitUrl: requires start');
   });
 
+  it('throws when mavenUrl is set without usePom', async () => {
+    let capturedError: unknown;
+    try {
+      await ConfigurationValidator.validate({ mavenUrl: 'https://repo.example.com/nexus' });
+    } catch (error) {
+      capturedError = error;
+    }
+    expect.assert(capturedError instanceof OptionValidationError);
+    expect(capturedError.option).toStrictEqual(indexedOptions.mavenUrl);
+    expect(capturedError.message).toStrictEqual('invalid use of mavenUrl: mavenUrl requires usePom');
+  });
+
   it('throws for the correct option when multiple conditions must hold', async () => {
     let capturedError: unknown;
     try {

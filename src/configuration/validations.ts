@@ -189,6 +189,11 @@ export const validations: Array<(configuration: Configuration) => void> = [
     }
   },
   (configuration) => {
+    if (Object.hasOwn(configuration, 'mavenUrl') && !punyexpr('(usePom !== undefined)')(configuration)) {
+      throw OptionValidationError.createValidationError(indexedOptions.mavenUrl, 'mavenUrl requires usePom');
+    }
+  },
+  (configuration) => {
     if (Object.hasOwn(configuration, 'mcp') && !punyexpr("(mode === 'mcp')")(configuration)) {
       throw OptionValidationError.createValidationError(
         indexedOptions.mcp,

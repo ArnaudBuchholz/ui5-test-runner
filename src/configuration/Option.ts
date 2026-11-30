@@ -12,6 +12,7 @@ export type OptionType =
   | 'secret'
   | 'string'
   | 'timeout'
+  | 'ui5-source'
   | 'url';
 
 export type LibraryMapping = {

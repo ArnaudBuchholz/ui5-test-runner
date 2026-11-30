@@ -378,6 +378,12 @@ export const options = [
     description: 'JavaScript expression (using punyexpr) to filter logs for dumping with --log-dump'
   },
   {
+    name: 'mavenUrl',
+    type: 'url',
+    batchForwarded: true,
+    description: 'base URL of the Maven artifact repository; required when --use-pom is set'
+  },
+  {
     name: 'mcp',
     type: 'boolean',
     description: 'start a documentation-only MCP server that lets an MCP client answer questions about ui5-test-runner'
@@ -538,10 +544,19 @@ export const options = [
   },
   {
     name: 'ui5',
-    type: 'url',
+    type: 'ui5-source',
     batchForwarded: true,
-    description: 'URL of the UI5 CDN used in legacy mode to serve the UI5 framework resources',
+    description:
+      'URL of the UI5 CDN used in legacy mode to serve the UI5 framework resources, or a version number to download and cache the SDK locally',
     default: 'https://ui5.sap.com'
+  },
+  {
+    name: 'ui5CdnUrl',
+    type: 'string',
+    batchForwarded: true,
+    description: 'URL template for downloading the SAP UI5 SDK; {version} is replaced by the version given to --ui5',
+    defaultLabel: 'SAP tools CDN URL template',
+    default: 'https://tools.hana.ondemand.com/additional/sapui5-rt-{version}.zip'
   },
   {
     name: 'url',
@@ -549,6 +564,13 @@ export const options = [
     type: 'url',
     multiple: true,
     description: 'URL of the page to test'
+  },
+  {
+    name: 'usePom',
+    type: 'boolean',
+    batchForwarded: true,
+    description:
+      'before starting the server, read pom.xml relative to --cwd, download Maven dependency sources, and inject them as --lib entries'
   },
   {
     name: 'version',
@@ -597,6 +619,7 @@ export const defaults = {
   startWaitMethod: 'GET',
   testsuite: 'test/testsuite.qunit.html',
   ui5: 'https://ui5.sap.com',
+  ui5CdnUrl: 'https://tools.hana.ondemand.com/additional/sapui5-rt-{version}.zip',
   webapp: 'webapp'
 } as const;
 

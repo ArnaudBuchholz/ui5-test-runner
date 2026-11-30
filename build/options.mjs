@@ -19,6 +19,7 @@ const BATCH_FORWARDABLE_TYPES = new Set([
   'regexp',
   'string',
   'timeout',
+  'ui5-source',
   'url'
 ]);
 
