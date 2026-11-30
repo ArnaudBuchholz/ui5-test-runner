@@ -10,54 +10,59 @@ import { extractZip } from './unzip.js';
 type Dependency = { groupId: string; artifactId: string; version: string };
 
 const parseDependencies = (xml: string): Dependency[] => {
-  const deps: Dependency[] = [];
+  const dependencies: Dependency[] = [];
   for (const match of xml.matchAll(/<dependency>([\s\S]*?)<\/dependency>/g)) {
-    const block = match[1];
+    const block = match[1]!;
     const groupIdMatch = /<groupId>(.*?)<\/groupId>/s.exec(block);
     const artifactIdMatch = /<artifactId>(.*?)<\/artifactId>/s.exec(block);
     const versionMatch = /<version>(.*?)<\/version>/s.exec(block);
     if (groupIdMatch && artifactIdMatch && versionMatch) {
-      deps.push({
-        groupId: groupIdMatch[1].trim(),
-        artifactId: artifactIdMatch[1].trim(),
-        version: versionMatch[1].trim()
+      dependencies.push({
+        groupId: groupIdMatch[1]!.trim(),
+        artifactId: artifactIdMatch[1]!.trim(),
+        version: versionMatch[1]!.trim()
       });
     }
   }
-  return deps;
+  return dependencies;
 };
 
 const parseVersions = (xml: string): string[] =>
-  Array.from(xml.matchAll(/<version>(.*?)<\/version>/g), (m) => m[1].trim());
+  Array.from(xml.matchAll(/<version>(.*?)<\/version>/g), (m) => m[1]!.trim());
 
 const parseSnapshotVersion = (xml: string): string => {
   const timestampMatch = /<timestamp>(.*?)<\/timestamp>/.exec(xml);
   const buildNumberMatch = /<buildNumber>(.*?)<\/buildNumber>/.exec(xml);
   if (!timestampMatch || !buildNumberMatch) throw new Error('Invalid snapshot metadata');
-  return `${timestampMatch[1].trim()}-${buildNumberMatch[1].trim()}`;
+  return `${timestampMatch[1]!.trim()}-${buildNumberMatch[1]!.trim()}`;
 };
 
 const parseVersion = (v: string): number[] =>
-  v.replace(/-SNAPSHOT$/, '').split('.').map(Number);
+  v
+    .replace(/-SNAPSHOT$/, '')
+    .split('.')
+    .map(Number);
 
 const compareVersions = (a: string, b: string): number => {
   const pa = parseVersion(a);
   const pb = parseVersion(b);
-  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
-    const diff = (pa[i] ?? 0) - (pb[i] ?? 0);
+  for (let index = 0; index < Math.max(pa.length, pb.length); index++) {
+    const diff = (pa[index] ?? 0) - (pb[index] ?? 0);
     if (diff !== 0) return diff;
   }
   return 0;
 };
 
-const buildVersionFilter = (declared: string) => (candidate: string): boolean =>
-  compareVersions(candidate, declared) >= 0;
+const buildVersionFilter =
+  (declared: string) =>
+  (candidate: string): boolean =>
+    compareVersions(candidate, declared) >= 0;
 
 export async function setupFromPom(configuration: Configuration): Promise<LibraryMapping[]> {
   let pomContent: string;
   try {
-    const buf = await FileSystem.readFile(Path.join(configuration.cwd, 'pom.xml'));
-    pomContent = buf.toString();
+    const buffer = await FileSystem.readFile(Path.join(configuration.cwd, 'pom.xml'));
+    pomContent = buffer.toString();
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
       logger.warn({ source: 'setup', message: 'pom.xml not found, skipping lib auto-mapping' });
@@ -76,11 +81,11 @@ export async function setupFromPom(configuration: Configuration): Promise<Librar
   const mappings: LibraryMapping[] = [];
 
   for (const { groupId, artifactId, version } of dependencies) {
-    const groupPath = groupId.replace(/\./g, '/');
+    const groupPath = groupId.replaceAll('.', '/');
     const metadataXml = await Http.getAsText(`${mavenUrl}/${groupPath}/${artifactId}/maven-metadata.xml`);
     const versions = parseVersions(metadataXml);
     const latestVersion =
-      versions.filter(buildVersionFilter(version)).sort((a, b) => compareVersions(b, a))[0] ?? version;
+      versions.filter(buildVersionFilter(version)).toSorted((a, b) => compareVersions(b, a))[0] ?? version;
 
     let resolvedVersion: string;
     if (latestVersion.endsWith('-SNAPSHOT')) {
@@ -93,30 +98,30 @@ export async function setupFromPom(configuration: Configuration): Promise<Librar
       resolvedVersion = latestVersion;
     }
 
-    const cacheDir = Path.join(Host.homedir(), '.cache', 'ui5-test-runner', 'maven', artifactId, resolvedVersion);
+    const cacheDirectory = Path.join(Host.homedir(), '.cache', 'ui5-test-runner', 'maven', artifactId, resolvedVersion);
 
     try {
-      await FileSystem.stat(cacheDir);
+      await FileSystem.stat(cacheDirectory);
     } catch {
       const zipFileName = `${artifactId}-${resolvedVersion}-sources.zip`;
       const zipPath = Path.join(Host.tmpdir(), zipFileName);
       const zipUrl = `${mavenUrl}/${groupPath}/${artifactId}/${latestVersion}/${zipFileName}`;
       await Http.downloadToFile(zipUrl, zipPath);
-      const tempDir = cacheDir + '.tmp';
-      await FileSystem.mkdir(tempDir, { recursive: true });
+      const temporaryDirectory = cacheDirectory + '.tmp';
+      await FileSystem.mkdir(temporaryDirectory, { recursive: true });
       try {
-        await extractZip(zipPath, tempDir);
-        await FileSystem.rename(tempDir, cacheDir);
+        await extractZip(zipPath, temporaryDirectory);
+        await FileSystem.rename(temporaryDirectory, cacheDirectory);
       } catch (error) {
-        await FileSystem.rm(tempDir, { recursive: true, force: true });
+        await FileSystem.rm(temporaryDirectory, { recursive: true, force: true });
         throw error;
       }
       await FileSystem.rm(zipPath);
     }
 
     mappings.push({
-      resourcesSubFolder: artifactId.replace(/\./g, '/'),
-      sourceFolder: cacheDir
+      resourcesSubFolder: artifactId.replaceAll('.', '/'),
+      sourceFolder: cacheDirectory
     });
   }
 

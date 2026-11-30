@@ -238,10 +238,15 @@ describe('Http.downloadToFile', () => {
 
   beforeEach(() => {
     const stream = new ReadableStream({
-      start(c) { c.enqueue(BODY_BYTES); c.close(); }
+      start(c) {
+        c.enqueue(BODY_BYTES);
+        c.close();
+      }
     });
     vi.mocked(globalThis.fetch).mockResolvedValue({
-      ok: true, status: 200, statusText: 'OK',
+      ok: true,
+      status: 200,
+      statusText: 'OK',
       headers: [['content-type', 'application/octet-stream']],
       body: stream
     } as unknown as Response);
@@ -257,7 +262,9 @@ describe('Http.downloadToFile', () => {
 
   it('throws on non-ok response', async () => {
     vi.mocked(globalThis.fetch).mockResolvedValueOnce({
-      ok: false, status: 404, statusText: 'Not Found',
+      ok: false,
+      status: 404,
+      statusText: 'Not Found',
       headers: []
     } as unknown as Response);
     await expect(Http.downloadToFile(URL, DEST)).rejects.toThrow('HTTP request failed');

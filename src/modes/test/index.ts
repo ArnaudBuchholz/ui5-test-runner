@@ -17,6 +17,7 @@ import { start } from '../../start.js';
 import { end } from '../../end.js';
 import { sendToParentProcess } from '../../sendToParentProcess.js';
 import { instrument, generateReport } from './coverage/index.js';
+import { setup } from './setup.js';
 
 const markFailed = () => {
   if (Exit.code === 0) {
@@ -43,6 +44,7 @@ export const test = async (configuration: Configuration) => {
   let isBrowserStarted = false;
   try {
     await start(configuration);
+    await setup(configuration);
     if (configuration.coverage) {
       await instrument(configuration);
     }

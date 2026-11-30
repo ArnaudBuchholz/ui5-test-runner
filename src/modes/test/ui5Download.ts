@@ -11,26 +11,26 @@ export async function downloadUi5IfNeeded(configuration: Configuration): Promise
     return;
   }
   const version = configuration.ui5;
-  const cacheDir = Path.join(Host.homedir(), '.cache', 'ui5-test-runner', 'ui5', version);
+  const cacheDirectory = Path.join(Host.homedir(), '.cache', 'ui5-test-runner', 'ui5', version);
   try {
-    await FileSystem.stat(cacheDir);
-    configuration.ui5 = cacheDir;
+    await FileSystem.stat(cacheDirectory);
+    configuration.ui5 = cacheDirectory;
     return;
   } catch {
     // cache miss, proceed with download
   }
   const zipPath = Path.join(Host.tmpdir(), 'sapui5-rt-' + version + '.zip');
-  const downloadUrl = configuration.ui5CdnUrl.replace('{version}', version);
+  const downloadUrl = configuration.ui5CdnUrl.replace('{version}', () => version);
   await Http.downloadToFile(downloadUrl, zipPath);
-  const tempDir = cacheDir + '.tmp';
-  await FileSystem.mkdir(tempDir, { recursive: true });
+  const temporaryDirectory = cacheDirectory + '.tmp';
+  await FileSystem.mkdir(temporaryDirectory, { recursive: true });
   try {
-    await extractZip(zipPath, tempDir);
-    await FileSystem.rename(tempDir, cacheDir);
+    await extractZip(zipPath, temporaryDirectory);
+    await FileSystem.rename(temporaryDirectory, cacheDirectory);
   } catch (error) {
-    await FileSystem.rm(tempDir, { recursive: true, force: true });
+    await FileSystem.rm(temporaryDirectory, { recursive: true, force: true });
     throw error;
   }
   await FileSystem.rm(zipPath);
-  configuration.ui5 = cacheDir;
+  configuration.ui5 = cacheDirectory;
 }

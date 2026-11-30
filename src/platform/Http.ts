@@ -71,7 +71,7 @@ export const Http = {
     return text;
   },
 
-  async downloadToFile(url: string, destPath: string): Promise<void> {
+  async downloadToFile(url: string, destinationPath: string): Promise<void> {
     const requestId = ++_lastRequestId;
     const controller = new AbortController();
     const response = await _fetch(url, { method: 'GET', requestId, controller });
@@ -82,6 +82,9 @@ export const Http = {
       name: `http.downloadToFile#${requestId}`,
       stop: () => controller.abort()
     });
-    await pipeline(Readable.fromWeb(response.body!), FileSystem.createWriteStream(destPath));
+    await pipeline(
+      Readable.fromWeb(response.body! as unknown as Parameters<typeof Readable.fromWeb>[0]),
+      FileSystem.createWriteStream(destinationPath)
+    );
   }
 };

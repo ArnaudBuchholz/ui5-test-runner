@@ -14,10 +14,5 @@ checkValidator({
     { value: '1.120.0' },
     { value: '1.120' }
   ],
-  invalid: [
-    ...noBooleans,
-    ...noIntegers,
-    { value: 'not-a-url-or-version' },
-    { value: 'https://' }
-  ]
+  invalid: [...noBooleans, ...noIntegers, { value: 'not-a-url-or-version' }, { value: 'https://' }]
 });

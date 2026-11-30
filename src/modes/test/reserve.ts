@@ -13,11 +13,18 @@ const hasFolder = async (path: string): Promise<boolean> => {
 
 export const buildREserveConfiguration = async (configuration: Configuration): Promise<REserveConfiguration> => {
   const resourcesMatch = /\/((?:test-)?resources\/.*)/; // Captured value never starts with /
-  let { ui5 } = configuration;
-  if (!ui5.endsWith('/')) {
-    ui5 += '/';
-  }
-  const ui5Mapping = new URL('$1', ui5).href;
+  const { ui5 } = configuration;
+  const isLocalUi5 = !ui5.startsWith('http://') && !ui5.startsWith('https://');
+  const ui5Mappings: REserveConfiguration['mappings'] = isLocalUi5
+    ? [{ method: 'GET,HEAD', match: resourcesMatch, cwd: ui5, file: '$1' }]
+    : [
+        {
+          method: 'GET,HEAD',
+          match: resourcesMatch,
+          url: new URL('$1', ui5.endsWith('/') ? ui5 : ui5 + '/').href,
+          'ignore-unverifiable-certificate': true
+        }
+      ];
   const webapp = Path.join(configuration.webapp, '.'); // strips trailing slash (REserve requires no trailing slash)
 
   const coverageMappings: REserveConfiguration['mappings'] = configuration.coverage
@@ -66,12 +73,7 @@ export const buildREserveConfiguration = async (configuration: Configuration): P
     mappings: [
       ...libMappings,
       ...webappResourcesMappings,
-      {
-        method: 'GET,HEAD',
-        match: resourcesMatch,
-        url: ui5Mapping,
-        'ignore-unverifiable-certificate': true
-      },
+      ...ui5Mappings,
       ...coverageMappings,
       {
         // Project mapping

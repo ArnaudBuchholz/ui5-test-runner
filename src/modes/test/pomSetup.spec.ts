@@ -62,9 +62,7 @@ describe('setupFromPom', () => {
 
   it('queries maven-metadata.xml at {mavenUrl}/{groupPath}/{artifactId}/maven-metadata.xml', async () => {
     await setupFromPom(makeConfig());
-    expect(Http.getAsText).toHaveBeenCalledWith(
-      `${MAVEN_URL}/my/company/my.company.lib/maven-metadata.xml`
-    );
+    expect(Http.getAsText).toHaveBeenCalledWith(`${MAVEN_URL}/my/company/my.company.lib/maven-metadata.xml`);
   });
 
   it('skips download when artifact cache dir already exists', async () => {
