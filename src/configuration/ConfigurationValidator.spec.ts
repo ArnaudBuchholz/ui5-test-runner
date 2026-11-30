@@ -169,6 +169,18 @@ describe('cross-option validation', () => {
     expect(capturedError.message).toStrictEqual('invalid use of mavenUrl: mavenUrl requires usePom');
   });
 
+  it('throws when usePom is set without mavenUrl', async () => {
+    let capturedError: unknown;
+    try {
+      await ConfigurationValidator.validate({ usePom: true });
+    } catch (error) {
+      capturedError = error;
+    }
+    expect.assert(capturedError instanceof OptionValidationError);
+    expect(capturedError.option).toStrictEqual(indexedOptions.usePom);
+    expect(capturedError.message).toStrictEqual('invalid use of usePom: usePom requires mavenUrl');
+  });
+
   it('throws for the correct option when multiple conditions must hold', async () => {
     let capturedError: unknown;
     try {

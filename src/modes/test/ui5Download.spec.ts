@@ -55,8 +55,14 @@ describe('downloadUi5IfNeeded', () => {
     const configuration = makeConfig('1.120.0');
     await downloadUi5IfNeeded(configuration);
     expect(Http.downloadToFile).toHaveBeenCalled();
-    expect(extractZip).toHaveBeenCalledWith('/tmp/sapui5-rt-1.120.0.zip', CACHE_DIR + '.tmp');
-    expect(FileSystem.rename).toHaveBeenCalledWith(CACHE_DIR + '.tmp', CACHE_DIR);
+    expect(extractZip).toHaveBeenCalledWith(
+      '/tmp/sapui5-rt-1.120.0.zip',
+      expect.stringMatching(/^\/tmp\/ui5-test-runner-ui5-1\.120\.0-/)
+    );
+    expect(FileSystem.rename).toHaveBeenCalledWith(
+      expect.stringMatching(/^\/tmp\/ui5-test-runner-ui5-1\.120\.0-/),
+      CACHE_DIR
+    );
     expect(configuration.ui5).toBe(CACHE_DIR);
   });
 
@@ -81,6 +87,9 @@ describe('downloadUi5IfNeeded', () => {
     vi.mocked(extractZip).mockRejectedValue(new Error('bad zip'));
     const configuration = makeConfig('1.120.0');
     await expect(downloadUi5IfNeeded(configuration)).rejects.toThrow('bad zip');
-    expect(FileSystem.rm).toHaveBeenCalledWith(CACHE_DIR + '.tmp', { recursive: true, force: true });
+    expect(FileSystem.rm).toHaveBeenCalledWith(expect.stringMatching(/^\/tmp\/ui5-test-runner-ui5-1\.120\.0-/), {
+      recursive: true,
+      force: true
+    });
   });
 });

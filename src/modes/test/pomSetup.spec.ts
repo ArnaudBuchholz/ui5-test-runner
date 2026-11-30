@@ -78,7 +78,10 @@ describe('setupFromPom', () => {
       `${MAVEN_URL}/my/company/my.company.lib/1.0.1/my.company.lib-1.0.1-sources.zip`,
       '/tmp/my.company.lib-1.0.1-sources.zip'
     );
-    expect(extractZip).toHaveBeenCalledWith('/tmp/my.company.lib-1.0.1-sources.zip', CACHE_DIR + '.tmp');
+    expect(extractZip).toHaveBeenCalledWith(
+      '/tmp/my.company.lib-1.0.1-sources.zip',
+      expect.stringMatching(/^\/tmp\/ui5-test-runner-maven-my\.company\.lib-1\.0\.1-/)
+    );
     expect(FileSystem.rm).toHaveBeenCalledWith('/tmp/my.company.lib-1.0.1-sources.zip');
   });
 
@@ -109,7 +112,13 @@ describe('setupFromPom', () => {
 
   it('downloads to temp dir then renames to cache dir', async () => {
     await setupFromPom(makeConfig());
-    expect(FileSystem.mkdir).toHaveBeenCalledWith(CACHE_DIR + '.tmp', { recursive: true });
-    expect(FileSystem.rename).toHaveBeenCalledWith(CACHE_DIR + '.tmp', CACHE_DIR);
+    expect(FileSystem.mkdir).toHaveBeenCalledWith(
+      expect.stringMatching(/^\/tmp\/ui5-test-runner-maven-my\.company\.lib-1\.0\.1-/),
+      { recursive: true }
+    );
+    expect(FileSystem.rename).toHaveBeenCalledWith(
+      expect.stringMatching(/^\/tmp\/ui5-test-runner-maven-my\.company\.lib-1\.0\.1-/),
+      CACHE_DIR
+    );
   });
 });

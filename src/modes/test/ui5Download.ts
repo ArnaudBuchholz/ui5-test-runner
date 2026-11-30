@@ -22,7 +22,7 @@ export async function downloadUi5IfNeeded(configuration: Configuration): Promise
   const zipPath = Path.join(Host.tmpdir(), 'sapui5-rt-' + version + '.zip');
   const downloadUrl = configuration.ui5CdnUrl.replace('{version}', () => version);
   await Http.downloadToFile(downloadUrl, zipPath);
-  const temporaryDirectory = cacheDirectory + '.tmp';
+  const temporaryDirectory = Path.join(Host.tmpdir(), 'ui5-test-runner-ui5-' + version + '-' + Date.now().toString(36));
   await FileSystem.mkdir(temporaryDirectory, { recursive: true });
   try {
     await extractZip(zipPath, temporaryDirectory);

@@ -226,6 +226,11 @@ export const validations: Array<(configuration: Configuration) => void> = [
     }
   },
   (configuration) => {
+    if (Object.hasOwn(configuration, 'usePom') && !punyexpr('(!usePom || mavenUrl !== undefined)')(configuration)) {
+      throw OptionValidationError.createValidationError(indexedOptions.usePom, 'usePom requires mavenUrl');
+    }
+  },
+  (configuration) => {
     if (Object.hasOwn(configuration, 'version') && !punyexpr("(mode === 'version')")(configuration)) {
       throw OptionValidationError.createValidationError(
         indexedOptions.version,

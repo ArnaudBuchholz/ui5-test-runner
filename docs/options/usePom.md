@@ -4,6 +4,10 @@ title: usePom
 type: boolean
 summary: before starting the server, read pom.xml relative to --cwd, download Maven dependency sources, and inject them as --lib entries
 batchForwarded: yes
+validation:
+  - message: "usePom requires mavenUrl"
+    conditions:
+      - "!usePom || mavenUrl !== undefined"
 relations:
   see-also:
     - options/mavenUrl

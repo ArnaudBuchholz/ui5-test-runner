@@ -107,7 +107,10 @@ export async function setupFromPom(configuration: Configuration): Promise<Librar
       const zipPath = Path.join(Host.tmpdir(), zipFileName);
       const zipUrl = `${mavenUrl}/${groupPath}/${artifactId}/${latestVersion}/${zipFileName}`;
       await Http.downloadToFile(zipUrl, zipPath);
-      const temporaryDirectory = cacheDirectory + '.tmp';
+      const temporaryDirectory = Path.join(
+        Host.tmpdir(),
+        'ui5-test-runner-maven-' + artifactId + '-' + resolvedVersion + '-' + Date.now().toString(36)
+      );
       await FileSystem.mkdir(temporaryDirectory, { recursive: true });
       try {
         await extractZip(zipPath, temporaryDirectory);
