@@ -3,6 +3,9 @@ import type { Http as HttpType } from './Http.js';
 import { Exit } from './Exit.js';
 import { logger } from './logger.js';
 import { __lastRegisteredExitAsyncTask, __unregisterExitAsyncTask } from './mock.js';
+import { FileSystem } from './FileSystem.js';
+import type { WriteStream } from 'node:fs';
+import { PassThrough } from 'node:stream';
 const { Http } = await vi.importActual<{ Http: typeof HttpType }>('./Http.js');
 
 const URL = 'http://localhost/test';
@@ -226,5 +229,53 @@ describe('Http.getAsText', () => {
     expect.assert(textLog[0].source === 'http');
     expect(textLog[0].message).toStrictEqual(RESPONSE_TEXT);
     expect(requestLog[0].data.requestId).toStrictEqual(textLog[0].data.requestId);
+  });
+});
+
+describe('Http.downloadToFile', () => {
+  const DEST = '/tmp/out.zip';
+  const BODY_BYTES = new Uint8Array([1, 2, 3]);
+
+  beforeEach(() => {
+    const stream = new ReadableStream({
+      start(c) { c.enqueue(BODY_BYTES); c.close(); }
+    });
+    vi.mocked(globalThis.fetch).mockResolvedValue({
+      ok: true, status: 200, statusText: 'OK',
+      headers: [['content-type', 'application/octet-stream']],
+      body: stream
+    } as unknown as Response);
+    const ws = new PassThrough();
+    vi.spyOn(ws, 'write');
+    vi.mocked(FileSystem.createWriteStream).mockReturnValue(ws as unknown as WriteStream);
+  });
+
+  it('calls fetch with GET and the given url', async () => {
+    await Http.downloadToFile(URL, DEST);
+    expect(fetch).toHaveBeenCalledWith(URL, expect.objectContaining({ method: 'GET' }));
+  });
+
+  it('throws on non-ok response', async () => {
+    vi.mocked(globalThis.fetch).mockResolvedValueOnce({
+      ok: false, status: 404, statusText: 'Not Found',
+      headers: []
+    } as unknown as Response);
+    await expect(Http.downloadToFile(URL, DEST)).rejects.toThrow('HTTP request failed');
+  });
+
+  it('registers itself as an async task while piping', async () => {
+    await Http.downloadToFile(URL, DEST);
+    expect(Exit.registerAsyncTask).toHaveBeenCalledWith({
+      name: expect.stringMatching(/^http\.downloadToFile#\d+$/) as string,
+      stop: expect.any(Function) as () => void
+    });
+    expect(__unregisterExitAsyncTask).toHaveBeenCalledTimes(2); // +1 for _fetch
+  });
+
+  it('pipes the response body to the given destPath', async () => {
+    await Http.downloadToFile(URL, DEST);
+    expect(FileSystem.createWriteStream).toHaveBeenCalledWith(DEST);
+    const ws = vi.mocked(FileSystem.createWriteStream).mock.results[0]?.value as WriteStream;
+    expect(ws.write).toHaveBeenCalled();
   });
 });

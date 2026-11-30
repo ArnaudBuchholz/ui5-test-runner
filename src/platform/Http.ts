@@ -1,5 +1,8 @@
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { logger } from './logger.js';
 import { Exit } from './Exit.js';
+import { FileSystem } from './FileSystem.js';
 
 let _lastRequestId = 0;
 
@@ -66,5 +69,19 @@ export const Http = {
     const text = await response.text();
     logger.debug({ source: 'http', message: text, data: { requestId } });
     return text;
+  },
+
+  async downloadToFile(url: string, destPath: string): Promise<void> {
+    const requestId = ++_lastRequestId;
+    const controller = new AbortController();
+    const response = await _fetch(url, { method: 'GET', requestId, controller });
+    if (!response.ok) {
+      throw new Error('HTTP request failed');
+    }
+    using _ = Exit.registerAsyncTask({
+      name: `http.downloadToFile#${requestId}`,
+      stop: () => controller.abort()
+    });
+    await pipeline(Readable.fromWeb(response.body!), FileSystem.createWriteStream(destPath));
   }
 };
