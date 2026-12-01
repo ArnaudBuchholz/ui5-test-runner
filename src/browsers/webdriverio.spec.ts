@@ -192,4 +192,25 @@ describe('when a webdriverio logger is patched', () => {
     await browser.shutdown();
     expect(trackedLogger.setLevel).not.toHaveBeenCalled();
   });
+
+  it('patches loglevel loggers before calling remote()', async () => {
+    const callOrder: string[] = [];
+    const { logger: trackedLogger } = makeTrackedLogger();
+    trackedLogger.setLevel = vi.fn(() => {
+      callOrder.push('setLevel');
+    });
+    npmImportSpy.mockImplementation((_config: Configuration, moduleName: string) => {
+      if (moduleName === 'loglevel') {
+        return Promise.resolve({ default: { getLoggers: () => ({ wdio: trackedLogger }) } });
+      }
+      const remoteMock = vi.fn().mockImplementation(() => {
+        callOrder.push('remote');
+        return Promise.resolve(makeRemoteBrowser());
+      });
+      return Promise.resolve({ remote: remoteMock });
+    });
+    const browser = await factory(NO_CONFIGURATION);
+    await browser.setup({});
+    expect(callOrder).toEqual(['setLevel', 'remote']);
+  });
 });

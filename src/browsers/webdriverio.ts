@@ -21,7 +21,7 @@ const headerValue = (value: string | WdioBidiHeaderValue): string =>
 const headersToObject = (headers: WdioHeader[] | undefined): Record<string, string> =>
   Object.fromEntries((headers ?? []).map(({ name, value }) => [name.toLowerCase(), headerValue(value)]));
 
-// eslint-disable-next-line no-control-regex, unicorn/prefer-unicode-code-point-escapes
+// eslint-disable-next-line no-control-regex, unicorn/prefer-unicode-code-point-escapes -- control char \x1b is intentional for matching ANSI SGR sequences
 const ANSI_ESCAPE_PATTERN = /\x1B\[[0-9;]*m/g;
 
 export const factory = async (configuration: Configuration): Promise<IBrowser> => {
@@ -49,17 +49,6 @@ export const factory = async (configuration: Configuration): Promise<IBrowser> =
   return {
     async setup(settings: BrowserSettings): Promise<BrowserCapabilities> {
       logger.debug({ source: 'webdriverio', message: 'launching browser' });
-      browser = await remote({
-        capabilities: {
-          browserName: 'chrome',
-          webSocketUrl: true,
-          'goog:chromeOptions': buildChromeLaunchOptions(settings.options, [
-            ...(settings.visible ? [] : ['--headless']),
-            '--start-maximized',
-            ...(settings.viewport ? [`--window-size=${settings.viewport.width},${settings.viewport.height}`] : [])
-          ])
-        }
-      });
       const loglevelModule = await Npm.import(configuration, 'loglevel');
       const loglevelLoggers = (
         loglevelModule as {
@@ -91,6 +80,17 @@ export const factory = async (configuration: Configuration): Promise<IBrowser> =
           };
         instance.setLevel(instance.getLevel());
       }
+      browser = await remote({
+        capabilities: {
+          browserName: 'chrome',
+          webSocketUrl: true,
+          'goog:chromeOptions': buildChromeLaunchOptions(settings.options, [
+            ...(settings.visible ? [] : ['--headless']),
+            '--start-maximized',
+            ...(settings.viewport ? [`--window-size=${settings.viewport.width},${settings.viewport.height}`] : [])
+          ])
+        }
+      });
       browser.on('log.entryAdded', (entry) => {
         const event = entry as { type?: string; method?: string; text?: string | null; source?: { context?: string } };
         if (event.type !== 'console') {
