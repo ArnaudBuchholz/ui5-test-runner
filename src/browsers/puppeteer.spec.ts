@@ -211,11 +211,11 @@ it('passes --proxy-server flag to launch when httpProxy is set and browser is ch
   npmImportSpy.mockResolvedValue({ launch });
 
   const instance = await factory(NO_CONFIGURATION, ABORT_SIGNAL);
-  await instance.setup({ httpProxy: 'http://proxy.example.com:8080' });
+  await instance.setup({ httpProxy: 'https://proxy.example.com:8080' });
 
   expect(launch).toHaveBeenCalledWith(
     expect.objectContaining({
-      args: expect.arrayContaining(['--proxy-server=http://proxy.example.com:8080'])
+      args: expect.arrayContaining(['--proxy-server=https://proxy.example.com:8080']) as unknown
     })
   );
 });
@@ -227,8 +227,11 @@ it('does not pass --proxy-server when browser is firefox', async () => {
   npmImportSpy.mockResolvedValue({ launch });
 
   const instance = await factory(NO_CONFIGURATION, ABORT_SIGNAL);
-  await instance.setup({ browser: 'firefox', httpProxy: 'http://proxy.example.com:8080' });
+  await instance.setup({ browser: 'firefox', httpProxy: 'https://proxy.example.com:8080' });
 
-  const args = launch.mock.calls[0][0].args as string[];
-  expect(args).not.toContain('--proxy-server=http://proxy.example.com:8080');
+  expect(launch).toHaveBeenCalledWith(
+    expect.objectContaining({
+      args: expect.not.arrayContaining(['--proxy-server=https://proxy.example.com:8080']) as unknown
+    })
+  );
 });

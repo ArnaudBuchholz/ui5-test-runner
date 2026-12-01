@@ -187,10 +187,10 @@ it('passes proxy option to launch when httpProxy is set', async () => {
   npmImportSpy.mockResolvedValue({ chromium });
 
   const instance = await factory(NO_CONFIGURATION, ABORT_SIGNAL);
-  await instance.setup({ httpProxy: 'http://proxy.example.com:8080' });
+  await instance.setup({ httpProxy: 'https://proxy.example.com:8080' });
 
   expect(chromium.launch).toHaveBeenCalledWith(
-    expect.objectContaining({ proxy: { server: 'http://proxy.example.com:8080' } })
+    expect.objectContaining({ proxy: { server: 'https://proxy.example.com:8080' } })
   );
 });
 
@@ -203,7 +203,5 @@ it('omits proxy from launch when httpProxy is not set', async () => {
   const instance = await factory(NO_CONFIGURATION, ABORT_SIGNAL);
   await instance.setup({});
 
-  expect(chromium.launch).toHaveBeenCalledWith(
-    expect.not.objectContaining({ proxy: expect.anything() as unknown })
-  );
+  expect(chromium.launch).toHaveBeenCalledWith(expect.not.objectContaining({ proxy: expect.anything() as unknown }));
 });

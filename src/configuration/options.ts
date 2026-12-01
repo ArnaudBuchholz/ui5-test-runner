@@ -57,7 +57,7 @@ export const options = [
     type: 'timeout',
     browserExposed: true,
     description: 'maximum time OPA waits for a pending screenshot before continuing',
-    default: 10000
+    default: 10_000
   },
   {
     name: 'alternateNpmPath',
@@ -431,7 +431,7 @@ export const options = [
     type: 'timeout',
     batchForwarded: true,
     description: 'interval for reporting progress on non interactive output (CI/CD)',
-    default: 30000
+    default: 30_000
   },
   {
     name: 'pageFilter',
@@ -504,7 +504,7 @@ export const options = [
     type: 'timeout',
     description:
       'fails a page if a selenium webdriver api call does not respond within this timeout, indicating a dead session',
-    default: 10000
+    default: 10_000
   },
   {
     name: 'serveOnly',
@@ -529,7 +529,7 @@ export const options = [
     name: 'startTimeout',
     type: 'timeout',
     description: 'maximum waiting time for the start command to become ready',
-    default: 30000
+    default: 30_000
   },
   {
     name: 'startWaitMethod',
@@ -573,7 +573,7 @@ export const defaults = {
   agentDetectionMaxInterval: 1000,
   agentDetectionTimeout: 5000,
   agentNoTestsTimeout: 5000,
-  agentScreenshotTimeout: 10000,
+  agentScreenshotTimeout: 10_000,
   browserOptions: {},
   browserViewportHeight: 1080,
   browserViewportWidth: 1920,
@@ -593,13 +593,13 @@ export const defaults = {
   junitXmlFilename: 'junit.xml',
   npmInstall: 'global',
   npmInstallMinReleaseAge: 3,
-  outputInterval: 30000,
+  outputInterval: 30_000,
   parallel: 2,
   reportDir: 'report',
   screenshotOnFailure: true,
   screenshotTimeout: 5000,
-  seleniumApiTimeout: 10000,
-  startTimeout: 30000,
+  seleniumApiTimeout: 10_000,
+  startTimeout: 30_000,
   startWaitMethod: 'GET',
   testsuite: 'test/testsuite.qunit.html',
   ui5: 'https://ui5.sap.com',

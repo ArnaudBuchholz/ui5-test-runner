@@ -89,15 +89,10 @@ it('passes --proxy-server flag in goog:chromeOptions when httpProxy is set', asy
   npmImportSpy.mockResolvedValue({ remote: remoteMock });
 
   const browser = await factory(NO_CONFIGURATION);
-  await browser.setup({ httpProxy: 'http://proxy.example.com:8080' });
+  await browser.setup({ httpProxy: 'https://proxy.example.com:8080' });
 
-  expect(remoteMock).toHaveBeenCalledWith(
-    expect.objectContaining({
-      capabilities: expect.objectContaining({
-        'goog:chromeOptions': expect.objectContaining({
-          args: expect.arrayContaining(['--proxy-server=http://proxy.example.com:8080'])
-        })
-      })
-    })
-  );
+  const chromeArguments = expect.arrayContaining(['--proxy-server=https://proxy.example.com:8080']) as unknown;
+  const chromeOptions = expect.objectContaining({ args: chromeArguments }) as unknown;
+  const capabilities = expect.objectContaining({ 'goog:chromeOptions': chromeOptions }) as unknown;
+  expect(remoteMock).toHaveBeenCalledWith(expect.objectContaining({ capabilities }));
 });

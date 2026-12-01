@@ -638,20 +638,28 @@ describe('llm implies ci and noBanner (example of derivations)', () => {
 describe('httpProxy validation', () => {
   it('passes when httpProxy is set with puppeteer + chrome', async () => {
     await expect(
-      ConfigurationValidator.validate({ httpProxy: 'http://proxy.example.com:8080', driver: 'puppeteer', browser: 'chrome' })
+      ConfigurationValidator.validate({
+        httpProxy: 'https://proxy.example.com:8080',
+        driver: 'puppeteer',
+        browser: 'chrome'
+      })
     ).resolves.not.toThrow();
   });
 
   it('passes when httpProxy is set with playwright', async () => {
     await expect(
-      ConfigurationValidator.validate({ httpProxy: 'http://proxy.example.com:8080', driver: 'playwright' })
+      ConfigurationValidator.validate({ httpProxy: 'https://proxy.example.com:8080', driver: 'playwright' })
     ).resolves.not.toThrow();
   });
 
   it('throws when httpProxy is set with puppeteer + firefox', async () => {
     let capturedError: unknown;
     try {
-      await ConfigurationValidator.validate({ httpProxy: 'http://proxy.example.com:8080', driver: 'puppeteer', browser: 'firefox' });
+      await ConfigurationValidator.validate({
+        httpProxy: 'https://proxy.example.com:8080',
+        driver: 'puppeteer',
+        browser: 'firefox'
+      });
     } catch (error) {
       capturedError = error;
     }
