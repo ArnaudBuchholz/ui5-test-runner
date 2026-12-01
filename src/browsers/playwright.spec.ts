@@ -179,3 +179,31 @@ it('reuses a single shared context for every window without isolation', async ()
 
   expect(browser.newContext).toHaveBeenCalledOnce();
 });
+
+it('passes proxy option to launch when httpProxy is set', async () => {
+  const context = makeContext();
+  const browser = makeBrowser(context);
+  const chromium = { launch: vi.fn().mockResolvedValue(browser) };
+  npmImportSpy.mockResolvedValue({ chromium });
+
+  const instance = await factory(NO_CONFIGURATION, ABORT_SIGNAL);
+  await instance.setup({ httpProxy: 'http://proxy.example.com:8080' });
+
+  expect(chromium.launch).toHaveBeenCalledWith(
+    expect.objectContaining({ proxy: { server: 'http://proxy.example.com:8080' } })
+  );
+});
+
+it('omits proxy from launch when httpProxy is not set', async () => {
+  const context = makeContext();
+  const browser = makeBrowser(context);
+  const chromium = { launch: vi.fn().mockResolvedValue(browser) };
+  npmImportSpy.mockResolvedValue({ chromium });
+
+  const instance = await factory(NO_CONFIGURATION, ABORT_SIGNAL);
+  await instance.setup({});
+
+  expect(chromium.launch).toHaveBeenCalledWith(
+    expect.not.objectContaining({ proxy: expect.anything() as unknown })
+  );
+});
