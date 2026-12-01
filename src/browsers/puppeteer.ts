@@ -26,7 +26,8 @@ export const factory = async (configuration: Configuration, signal: AbortSignal)
   const launchAndInstallIfNeeded = async (settings: BrowserSettings): Promise<BrowserCapabilities> => {
     const target = settings.browser ?? 'chrome';
     const arguments_ = [
-      settings.viewport ? `--window-size=${settings.viewport.width},${settings.viewport.height}` : '--start-maximized'
+      settings.viewport ? `--window-size=${settings.viewport.width},${settings.viewport.height}` : '--start-maximized',
+      ...(settings.httpProxy !== undefined && target === 'chrome' ? [`--proxy-server=${settings.httpProxy}`] : [])
     ];
     const chromeLaunchOptions = buildChromeLaunchOptions(settings.options, arguments_, target === 'chrome');
     const launchOptions: Parameters<typeof launch>[0] = {
