@@ -6,9 +6,9 @@ import { punyexpr } from 'punyexpr';
 import type { Configuration } from './Configuration.js';
 
 export const derivations: Array<(configuration: Configuration) => void> = [
-  (configuration) => {
-    if (punyexpr('llm')(configuration)) {
-      Object.assign(configuration, { ci: true, noBanner: true });
-    }
+ (configuration) => {
+  if (punyexpr("llm")(configuration)) {
+   Object.assign(configuration, {"ci":true,"noBanner":true});
   }
+ },
 ];

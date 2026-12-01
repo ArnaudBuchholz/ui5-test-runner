@@ -67,6 +67,7 @@ relations:
 |[failOpaFast](options/failOpaFast.md)|--fail-opa-fast|-fo|boolean|stop the OPA page execution after the first failing test|
 |[globalTimeout](options/globalTimeout.md)|--global-timeout|-t|timeout|limit the tests execution time, fail remaining pages if it takes longer than the timeout|
 |[help](options/help.md)|--help||boolean|display the list of available options and exit|
+|[httpProxy](options/httpProxy.md)|--http-proxy||url|HTTP proxy URL forwarded to the browser driver|
 |[if](options/if.md)|--if||string|skip execution if the expression evaluates to falsy|
 |[ignoreUncaughtErrors](options/ignoreUncaughtErrors.md)|--ignore-uncaught-errors||boolean|do not fail the test when a page raises an uncaught error|
 |[ignoreUnhandledRejections](options/ignoreUnhandledRejections.md)|--ignore-unhandled-rejections||boolean|do not fail the test when a page raises an unhandled promise rejection|
