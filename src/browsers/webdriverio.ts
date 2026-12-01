@@ -1,10 +1,11 @@
-import { logger, Path } from '../platform/index.js';
+import { logger } from '../platform/index.js';
 import type { BrowserCapabilities, BrowserDriverDescriptor, BrowserSettings, IBrowser } from './IBrowser.js';
 import { Npm } from '../Npm.js';
 import type { Configuration } from '../configuration/Configuration.js';
 import { handleConsoleMessage } from './consoleMessage.js';
 import { handleNetworkResponse } from './networkResponse.js';
 import { buildChromeLaunchOptions } from './chromeOptions.js';
+import { ensureLoglevelPatched } from './patchWdioLogger.js';
 
 export const descriptor: BrowserDriverDescriptor = {
   supportedBrowsers: ['chrome', 'firefox', 'edge', 'safari'],
@@ -39,6 +40,7 @@ export const factory = async (configuration: Configuration): Promise<IBrowser> =
     switchToWindow(handle: string): Promise<void>;
     deleteSession(): Promise<void>;
   };
+  await ensureLoglevelPatched(configuration);
   const webdriverio = await Npm.import(configuration, 'webdriverio');
   const { remote } = webdriverio as { remote: (options: unknown) => Promise<WdioBrowser> };
   let browser: WdioBrowser | undefined;
@@ -46,7 +48,6 @@ export const factory = async (configuration: Configuration): Promise<IBrowser> =
   return {
     async setup(settings: BrowserSettings): Promise<BrowserCapabilities> {
       logger.debug({ source: 'webdriverio', message: 'launching browser' });
-      process.env['WDIO_LOG_PATH'] = Path.join(configuration.reportDir, 'wdio.log');
       browser = await remote({
         capabilities: {
           browserName: 'chrome',
@@ -122,7 +123,6 @@ export const factory = async (configuration: Configuration): Promise<IBrowser> =
     async shutdown() {
       await new Promise((resolve) => setTimeout(resolve, 200));
       await browser?.deleteSession();
-      delete process.env['WDIO_LOG_PATH'];
     }
   };
 };

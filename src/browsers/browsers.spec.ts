@@ -9,6 +9,8 @@ import { rm, mkdir } from 'node:fs/promises';
 import { platform, release } from 'node:os';
 import { __sourcesRoot, Path } from '../platform/index.js';
 
+vi.mock('./patchWdioLogger.js');
+
 const mockNpmImport = vi.spyOn(Npm, 'import');
 
 const BROWSERS_TEST = process.env['BROWSERS_TEST'] ?? '';

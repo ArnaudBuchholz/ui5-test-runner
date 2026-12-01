@@ -4,6 +4,9 @@ import { logger } from '../platform/index.js';
 import type { Configuration } from '../configuration/Configuration.js';
 import { factory } from './webdriverio.js';
 import * as networkResponse from './networkResponse.js';
+import { ensureLoglevelPatched } from './patchWdioLogger.js';
+
+vi.mock('./patchWdioLogger.js');
 
 const NO_CONFIGURATION = { reportDir: '/test/report' } as unknown as Configuration;
 
@@ -42,8 +45,23 @@ const handleNetworkResponseSpy = vi.spyOn(networkResponse, 'handleNetworkRespons
 
 beforeEach(() => {
   vi.clearAllMocks();
-  npmImportSpy.mockResolvedValue(undefined);
+  vi.mocked(ensureLoglevelPatched).mockResolvedValue(undefined);
+  npmImportSpy.mockResolvedValue({ remote: vi.fn().mockResolvedValue(makeRemoteBrowser()) });
   handleNetworkResponseSpy.mockReturnValue(undefined);
+});
+
+it('patches loglevel before importing webdriverio', async () => {
+  const callOrder: string[] = [];
+  vi.mocked(ensureLoglevelPatched).mockImplementation(() => {
+    callOrder.push('patch');
+    return Promise.resolve();
+  });
+  npmImportSpy.mockImplementation(() => {
+    callOrder.push('webdriverio');
+    return Promise.resolve({ remote: vi.fn().mockResolvedValue(makeRemoteBrowser()) });
+  });
+  await factory(NO_CONFIGURATION);
+  expect(callOrder).toEqual(['patch', 'webdriverio']);
 });
 
 it('falls back to pageId -1 when network.responseStarted event has context: null', async () => {
@@ -58,4 +76,10 @@ it('falls back to pageId -1 when network.responseStarted event has context: null
   });
   expect(handleNetworkResponseSpy).toHaveBeenCalledWith(-1, 'https://example.com', 'GET', 200, {}, {});
   expect(logger.debug).toHaveBeenCalledWith(expect.objectContaining({ source: 'webdriverio' }));
+});
+
+it('does not set WDIO_LOG_PATH', async () => {
+  const browser = await factory(NO_CONFIGURATION);
+  await browser.setup({});
+  expect(process.env['WDIO_LOG_PATH']).toBeUndefined();
 });
