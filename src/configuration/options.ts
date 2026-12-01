@@ -57,7 +57,7 @@ export const options = [
     type: 'timeout',
     browserExposed: true,
     description: 'maximum time OPA waits for a pending screenshot before continuing',
-    default: 10_000
+    default: 10000
   },
   {
     name: 'alternateNpmPath',
@@ -316,6 +316,12 @@ export const options = [
     description: 'display the list of available options and exit'
   },
   {
+    name: 'httpProxy',
+    type: 'url',
+    batchForwarded: true,
+    description: 'HTTP proxy URL forwarded to the browser driver'
+  },
+  {
     name: 'if',
     type: 'string',
     description: 'skip execution if the expression evaluates to falsy'
@@ -425,7 +431,7 @@ export const options = [
     type: 'timeout',
     batchForwarded: true,
     description: 'interval for reporting progress on non interactive output (CI/CD)',
-    default: 30_000
+    default: 30000
   },
   {
     name: 'pageFilter',
@@ -498,7 +504,7 @@ export const options = [
     type: 'timeout',
     description:
       'fails a page if a selenium webdriver api call does not respond within this timeout, indicating a dead session',
-    default: 10_000
+    default: 10000
   },
   {
     name: 'serveOnly',
@@ -523,7 +529,7 @@ export const options = [
     name: 'startTimeout',
     type: 'timeout',
     description: 'maximum waiting time for the start command to become ready',
-    default: 30_000
+    default: 30000
   },
   {
     name: 'startWaitMethod',
@@ -567,7 +573,7 @@ export const defaults = {
   agentDetectionMaxInterval: 1000,
   agentDetectionTimeout: 5000,
   agentNoTestsTimeout: 5000,
-  agentScreenshotTimeout: 10_000,
+  agentScreenshotTimeout: 10000,
   browserOptions: {},
   browserViewportHeight: 1080,
   browserViewportWidth: 1920,
@@ -587,13 +593,13 @@ export const defaults = {
   junitXmlFilename: 'junit.xml',
   npmInstall: 'global',
   npmInstallMinReleaseAge: 3,
-  outputInterval: 30_000,
+  outputInterval: 30000,
   parallel: 2,
   reportDir: 'report',
   screenshotOnFailure: true,
   screenshotTimeout: 5000,
-  seleniumApiTimeout: 10_000,
-  startTimeout: 30_000,
+  seleniumApiTimeout: 10000,
+  startTimeout: 30000,
   startWaitMethod: 'GET',
   testsuite: 'test/testsuite.qunit.html',
   ui5: 'https://ui5.sap.com',
