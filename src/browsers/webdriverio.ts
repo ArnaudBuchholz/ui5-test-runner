@@ -1,4 +1,4 @@
-import { logger, Path } from '../platform/index.js';
+import { logger } from '../platform/index.js';
 import type { BrowserCapabilities, BrowserDriverDescriptor, BrowserSettings, IBrowser } from './IBrowser.js';
 import { Npm } from '../Npm.js';
 import type { Configuration } from '../configuration/Configuration.js';
@@ -20,6 +20,9 @@ const headerValue = (value: string | WdioBidiHeaderValue): string =>
 
 const headersToObject = (headers: WdioHeader[] | undefined): Record<string, string> =>
   Object.fromEntries((headers ?? []).map(({ name, value }) => [name.toLowerCase(), headerValue(value)]));
+
+// eslint-disable-next-line no-control-regex, unicorn/prefer-unicode-code-point-escapes
+const ANSI_ESCAPE_PATTERN = /\x1B\[[0-9;]*m/g;
 
 export const factory = async (configuration: Configuration): Promise<IBrowser> => {
   type WdioBrowser = {
@@ -46,7 +49,6 @@ export const factory = async (configuration: Configuration): Promise<IBrowser> =
   return {
     async setup(settings: BrowserSettings): Promise<BrowserCapabilities> {
       logger.debug({ source: 'webdriverio', message: 'launching browser' });
-      process.env['WDIO_LOG_PATH'] = Path.join(configuration.reportDir, 'wdio.log');
       browser = await remote({
         capabilities: {
           browserName: 'chrome',
@@ -58,6 +60,37 @@ export const factory = async (configuration: Configuration): Promise<IBrowser> =
           ])
         }
       });
+      const loglevelModule = await Npm.import(configuration, 'loglevel');
+      const loglevelLoggers = (
+        loglevelModule as {
+          default: {
+            getLoggers(): Record<
+              string,
+              {
+                methodFactory: (
+                  methodName: string,
+                  logLevel: number,
+                  loggerName: string
+                ) => (...arguments_: unknown[]) => void;
+                getLevel(): number;
+                setLevel(level: number): void;
+              }
+            >;
+          };
+        }
+      ).default.getLoggers();
+      for (const instance of Object.values(loglevelLoggers)) {
+        instance.methodFactory =
+          (methodName, _logLevel, _loggerName) =>
+          (...arguments_) => {
+            const message = arguments_.map(String).join(' ').replaceAll(ANSI_ESCAPE_PATTERN, '').trim();
+            if (!message) return;
+            if (methodName === 'error') logger.error({ source: 'webdriverio', message });
+            else if (methodName === 'warn') logger.warn({ source: 'webdriverio', message });
+            else logger.debug({ source: 'webdriverio', message });
+          };
+        instance.setLevel(instance.getLevel());
+      }
       browser.on('log.entryAdded', (entry) => {
         const event = entry as { type?: string; method?: string; text?: string | null; source?: { context?: string } };
         if (event.type !== 'console') {
@@ -122,7 +155,6 @@ export const factory = async (configuration: Configuration): Promise<IBrowser> =
     async shutdown() {
       await new Promise((resolve) => setTimeout(resolve, 200));
       await browser?.deleteSession();
-      delete process.env['WDIO_LOG_PATH'];
     }
   };
 };
