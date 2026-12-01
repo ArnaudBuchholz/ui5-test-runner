@@ -7,6 +7,10 @@ batchForwarded: yes
 keywords:
   - browser
   - capabilities
+validation:
+  - message: "httpProxy is not supported with puppeteer + firefox"
+    conditions:
+      - "driver !== 'puppeteer' || browser !== 'firefox'"
 relations:
   see-also:
     - options/browserOptions
