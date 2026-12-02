@@ -37,6 +37,10 @@ const serveWithBasicAuthent = () => serve('reserve with basic-authent', 8081, [
   join(root, 'node_modules/reserve/dist/cli.js'), '--silent', '--config', join(root, 'test/sample.js/reserve.json')
 ])
 
+const serveProxy = () => serve('reserve http proxy', 8084, [
+  join(root, 'node_modules/reserve/dist/cli.js'), '--silent', '--config', join(root, 'test/e2e/proxy.reserve.json')
+])
+
 const ui5ServeTs = () => serve('ui5 serve with transpiling', 8082, [
   join(root, 'test/sample.ts/ui5.cjs'), 'serve'
 ], join(root, 'test/sample.ts'))
@@ -53,6 +57,7 @@ async function main () {
     await ui5ServeTs()
     await ui5ServeTsWitCoverage()
   }
+  await serveProxy()
   // Must be last to ensure synchronization
   await serveWithBasicAuthent()
 }

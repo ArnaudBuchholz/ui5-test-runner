@@ -1,0 +1,8 @@
+{
+  "port": 8084,
+  "mappings": [
+    { "match": "^http://proxy-only:(\\d+)(.*)", "url": "http://localhost:$1$2" },
+    { "match": "^(https?://.*)", "url": "$1" },
+    { "status": 404 }
+  ]
+}
