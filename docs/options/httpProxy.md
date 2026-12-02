@@ -38,7 +38,7 @@ Driver support:
 | Driver | Mechanism |
 |---|---|
 | `puppeteer` (Chrome) | `--proxy-server=<url>` Chrome flag |
-| `playwright` | Native `proxy: { server }` launch option (all browsers) |
+| `playwright` (Chromium) | Native `proxy: { server }` launch option |
 | `webdriverio` | `--proxy-server=<url>` Chrome flag |
 | `selenium-webdriver` | `--proxy-server=<url>` Chrome flag |
 
