@@ -1,4 +1,5 @@
 import { request as httpRequest } from 'node:http';
+import { request as httpsRequest } from 'node:https';
 import { logger } from './logger.js';
 import { Exit } from './Exit.js';
 
@@ -17,20 +18,23 @@ const _httpHeaderEntries = (headers: Record<string, string | string[] | undefine
     return [[k, v] as [string, string]];
   });
 
-const _fetchViaProxy = (
+const _httpFetch = (
   url: string,
-  proxyUrl: string,
+  proxy: string | undefined,
   init: RequestInit & { signal: AbortSignal }
 ): Promise<Response> =>
   new Promise((resolve, reject) => {
     const target = new URL(url);
-    const proxy = new URL(proxyUrl);
-    const request = httpRequest(
+    const isProxy = proxy !== undefined;
+    const endpoint = isProxy ? new URL(proxy) : target;
+    const isHttps = !isProxy && target.protocol === 'https:';
+    const requestFunction = isHttps ? httpsRequest : httpRequest;
+    const request = requestFunction(
       {
-        hostname: proxy.hostname,
-        port: parseInt(proxy.port || '80'),
+        hostname: endpoint.hostname,
+        port: parseInt(endpoint.port || (isHttps ? '443' : '80')),
         method: init.method ?? 'GET',
-        path: url,
+        path: isProxy ? url : target.pathname + target.search + (target.hash || ''),
         headers: {
           Host: target.host,
           ...(init.headers as Record<string, string> | undefined)
@@ -80,13 +84,7 @@ const _fetch = async (url: string, init?: FetchInit): Promise<Response> => {
     data: { requestId, init: loggedInit }
   });
   try {
-    const response =
-      proxy === undefined
-        ? await fetch(url, {
-            ...fetchInit,
-            signal: controller.signal
-          })
-        : await _fetchViaProxy(url, proxy, { ...fetchInit, signal: controller.signal });
+    const response = await _httpFetch(url, proxy, { ...fetchInit, signal: controller.signal });
     const headers: Record<string, string | string[]> = Object.fromEntries(response.headers);
     logger.debug({
       source: 'http',

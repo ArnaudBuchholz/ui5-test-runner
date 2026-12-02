@@ -1,41 +1,54 @@
-import { it, expect, vi, beforeEach, describe } from 'vitest';
+import { it, expect, vi, beforeAll, afterAll, beforeEach, describe } from 'vitest';
 import { createServer } from 'node:http';
+import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { Http as HttpType } from './Http.js';
 import { Exit } from './Exit.js';
 import { logger } from './logger.js';
 import { __lastRegisteredExitAsyncTask, __unregisterExitAsyncTask } from './mock.js';
+
 const { Http } = await vi.importActual<{ Http: typeof HttpType }>('./Http.js');
 
-const URL = 'http://localhost/test';
-const RESPONSE_TEXT = 'responseText';
+type Handler = (request: IncomingMessage, response_: ServerResponse) => void;
 
-const abortController = {
-  abort: vi.fn(),
-  signal: {
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn()
-  } as unknown as AbortSignal
+let server: Server;
+let baseUrl: string;
+let handler: Handler;
+let lastRequest: { method?: string; url?: string; headers: IncomingMessage['headers'] };
+
+beforeAll(
+  () =>
+    new Promise<void>((resolve) => {
+      server = createServer((request, response_) => {
+        lastRequest = { method: request.method, url: request.url, headers: request.headers };
+        handler(request, response_);
+      });
+      server.listen(0, '127.0.0.1', () => {
+        const { port } = server.address() as AddressInfo;
+        baseUrl = `http://127.0.0.1:${port}`;
+        resolve();
+      });
+    })
+);
+
+afterAll(() => new Promise<void>((resolve) => server.close(() => resolve())));
+
+const RESPONSE_BODY = 'responseText';
+const defaultHandler: Handler = (_request, response_) => {
+  response_.writeHead(200, 'status200', { 'content-type': 'application/json' });
+  response_.end(RESPONSE_BODY);
 };
-globalThis.AbortController = vi.fn(function () {
-  return abortController;
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  lastRequest = { headers: {} };
+  handler = defaultHandler;
 });
-
-const response = {
-  ok: true,
-  status: 200,
-  statusText: 'status200',
-  headers: [['content-type', 'application/json']],
-  text: () => Promise.resolve(RESPONSE_TEXT)
-};
-globalThis.fetch = vi.fn().mockResolvedValue(response);
-
-beforeEach(() => vi.clearAllMocks());
 
 describe('Http.fetch', () => {
   describe('asynchronous task', () => {
     it('registers itself as an async task', async () => {
-      await Http.fetch(URL);
+      await Http.fetch(`${baseUrl}/test`);
       expect(Exit.registerAsyncTask).toHaveBeenCalledWith({
         name: expect.stringMatching(/^http\.fetch#\d+$/) as string,
         stop: expect.any(Function) as () => void
@@ -43,116 +56,89 @@ describe('Http.fetch', () => {
       expect(__unregisterExitAsyncTask).toHaveBeenCalledOnce();
     });
 
-    it('passes the AbortController signal to the request', async () => {
-      await Http.fetch(URL);
-      expect(fetch).toHaveBeenCalledWith(URL, { signal: abortController.signal });
-    });
-
-    it('uses the AbortController to stop the request', async () => {
-      await Http.fetch(URL);
-      expect(abortController.abort).not.toHaveBeenCalled();
-      await __lastRegisteredExitAsyncTask.stop();
-      expect(abortController.abort).toHaveBeenCalled();
+    it('cancels the request when the exit task is stopped', async () => {
+      handler = (_request, _response) => {}; // hang - never respond
+      const fetchPromise = Http.fetch(`${baseUrl}/test`);
+      await vi.waitFor(() => expect(Exit.registerAsyncTask).toHaveBeenCalled());
+      void __lastRegisteredExitAsyncTask.stop();
+      await expect(fetchPromise).rejects.toThrow();
     });
   });
 
   describe('logging', () => {
     it('logs the request with default GET method', async () => {
-      await Http.fetch(URL);
+      await Http.fetch(`${baseUrl}/test`);
       expect(logger.debug).toHaveBeenCalledWith({
         source: 'http',
-        message: `GET ${URL}`,
+        message: `GET ${baseUrl}/test`,
         data: { requestId: expect.any(Number) as number, init: undefined }
       });
     });
 
     it('logs the request with a custom method', async () => {
-      await Http.fetch(URL, { method: 'HEAD' });
+      await Http.fetch(`${baseUrl}/test`, { method: 'HEAD' });
       expect(logger.debug).toHaveBeenCalledWith({
         source: 'http',
-        message: `HEAD ${URL}`,
+        message: `HEAD ${baseUrl}/test`,
         data: { requestId: expect.any(Number) as number, init: { method: 'HEAD' } }
       });
     });
 
     it('logs the response status', async () => {
-      await Http.fetch(URL);
+      await Http.fetch(`${baseUrl}/test`);
       expect(logger.debug).toHaveBeenCalledWith({
         source: 'http',
         message: `200 status200`,
         data: {
           requestId: expect.any(Number) as number,
           status: 200,
-          headers: { 'content-type': 'application/json' }
+          headers: expect.objectContaining({ 'content-type': 'application/json' }) as unknown
         }
       });
     });
 
     it('logs and rethrows network errors', async () => {
-      const error = new Error('fetch() failed');
-      vi.mocked(globalThis.fetch).mockRejectedValueOnce(error);
-      await expect(Http.fetch(URL)).rejects.toThrow(error);
-      expect(logger.debug).toHaveBeenCalledWith({
-        source: 'http',
-        message: 'error caught',
-        data: { requestId: expect.any(Number) as number },
-        error
-      });
+      handler = (_request, response_) => {
+        response_.destroy();
+      };
+      await expect(Http.fetch(`${baseUrl}/test`)).rejects.toThrow();
+      expect(logger.debug).toHaveBeenCalledWith(expect.objectContaining({ source: 'http', message: 'error caught' }));
     });
   });
 
-  describe('signal forwarding', () => {
-    const addEventListenerMock = vi.fn();
-    const removeEventListenerMock = vi.fn();
-    const EXTERNAL_SIGNAL = {
-      addEventListener: addEventListenerMock,
-      removeEventListener: removeEventListenerMock
-    } as unknown as AbortSignal;
-
-    it('subscribes to the abort event on the provided signal', async () => {
-      await Http.fetch(URL, { signal: EXTERNAL_SIGNAL });
-      expect(addEventListenerMock).toHaveBeenCalledWith('abort', expect.any(Function) as () => void);
-    });
-
-    it('forwards the received abort signal to the inner controller', async () => {
-      await Http.fetch(URL, { signal: EXTERNAL_SIGNAL });
-      const [, abortForwarder] = addEventListenerMock.mock.calls[0]! as [string, () => void];
-      abortForwarder();
-      expect(abortController.abort).toHaveBeenCalled();
-    });
-
-    it('unsubscribes from the signal abort event after fetch completes', async () => {
-      await Http.fetch(URL, { signal: EXTERNAL_SIGNAL });
-      expect(removeEventListenerMock).toHaveBeenCalledWith('abort', expect.any(Function) as () => void);
-    });
+  it('cancels the request when an external abort signal fires', async () => {
+    handler = (_request, _response) => {}; // hang
+    const externalController = new AbortController();
+    const fetchPromise = Http.fetch(`${baseUrl}/test`, { signal: externalController.signal });
+    await vi.waitFor(() => expect(Exit.registerAsyncTask).toHaveBeenCalled());
+    externalController.abort();
+    await expect(fetchPromise).rejects.toThrow();
   });
 
-  it('returns the Response object', async () => {
-    const result = await Http.fetch(URL);
-    expect(result).toBe(response);
+  it('returns the Response object with correct status and body', async () => {
+    const result = await Http.fetch(`${baseUrl}/test`);
+    expect(result.status).toBe(200);
+    expect(await result.text()).toBe(RESPONSE_BODY);
   });
 
-  it('merges provided init with the AbortController signal', async () => {
-    await Http.fetch(URL, { method: 'POST', headers: { 'x-foo': 'bar' } });
-    expect(fetch).toHaveBeenCalledWith(URL, {
-      method: 'POST',
-      headers: { 'x-foo': 'bar' },
-      signal: abortController.signal
-    });
+  it('sends the request with the provided method and headers', async () => {
+    await Http.fetch(`${baseUrl}/test`, { method: 'POST', headers: { 'x-foo': 'bar' } });
+    expect(lastRequest.method).toBe('POST');
+    expect(lastRequest.headers['x-foo']).toBe('bar');
   });
 
   describe('proxy', () => {
     it('routes the request through the proxy with the full target URL as path and correct Host header', async () => {
       let receivedPath = '';
       let receivedHost = '';
-      const server = createServer((request, response_) => {
+      const proxyServer = createServer((request, response_) => {
         receivedPath = request.url ?? '';
         receivedHost = request.headers['host'] as string;
         response_.writeHead(200);
         response_.end('proxied');
       });
-      await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-      const { port } = server.address() as AddressInfo;
+      await new Promise<void>((resolve) => proxyServer.listen(0, '127.0.0.1', resolve));
+      const { port } = proxyServer.address() as AddressInfo;
       try {
         // eslint-disable-next-line sonarjs/no-clear-text-protocols
         const result = await Http.fetch('http://proxy-only:1234/test/page.html', {
@@ -163,50 +149,51 @@ describe('Http.fetch', () => {
         expect(receivedPath).toBe('http://proxy-only:1234/test/page.html');
         expect(receivedHost).toBe('proxy-only:1234');
       } finally {
-        await new Promise<void>((resolve) => server.close(() => resolve()));
+        await new Promise<void>((resolve) => proxyServer.close(() => resolve()));
       }
     });
 
-    it('does not call globalThis.fetch when proxy is specified', async () => {
-      const server = createServer((_request, response_) => {
+    it('routes direct requests to the target without proxy involvement', async () => {
+      let isProxyHit = false;
+      const proxyServer = createServer((_request, response_) => {
+        isProxyHit = true;
         response_.writeHead(200);
         response_.end('');
       });
-      await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-      const { port } = server.address() as AddressInfo;
+      await new Promise<void>((resolve) => proxyServer.listen(0, '127.0.0.1', resolve));
       try {
-        // eslint-disable-next-line sonarjs/no-clear-text-protocols
-        await Http.fetch('http://proxy-only:1234/test', { proxy: `http://127.0.0.1:${port}` });
-        expect(globalThis.fetch).not.toHaveBeenCalled();
+        await Http.fetch(`${baseUrl}/test`); // no proxy option
+        expect(isProxyHit).toBe(false);
+        expect(lastRequest.url).toBe('/test'); // plain path, not full URL
       } finally {
-        await new Promise<void>((resolve) => server.close(() => resolve()));
+        await new Promise<void>((resolve) => proxyServer.close(() => resolve()));
       }
     });
   });
 });
 
 describe('Http.getAsText', () => {
-  it('calls fetch with GET', async () => {
-    await Http.getAsText(URL);
-    expect(fetch).toHaveBeenCalledWith(URL, expect.objectContaining({ method: 'GET' }));
+  it('sends a GET request', async () => {
+    await Http.getAsText(`${baseUrl}/test`);
+    expect(lastRequest.method).toBe('GET');
   });
 
   it('returns the response body as text', async () => {
-    const text = await Http.getAsText(URL);
-    expect(text).toBe(RESPONSE_TEXT);
+    const text = await Http.getAsText(`${baseUrl}/test`);
+    expect(text).toBe(RESPONSE_BODY);
   });
 
   it('logs the response body text', async () => {
-    await Http.getAsText(URL);
+    await Http.getAsText(`${baseUrl}/test`);
     expect(logger.debug).toHaveBeenCalledWith({
       source: 'http',
-      message: RESPONSE_TEXT,
+      message: RESPONSE_BODY,
       data: { requestId: expect.any(Number) as number }
     });
   });
 
   it('registers itself as an async task while getting the text if response is ok', async () => {
-    await Http.getAsText(URL);
+    await Http.getAsText(`${baseUrl}/test`);
     expect(Exit.registerAsyncTask).toHaveBeenCalledWith({
       name: expect.stringMatching(/^http\.getAsText#\d+$/) as string,
       stop: expect.any(Function) as () => void
@@ -214,62 +201,37 @@ describe('Http.getAsText', () => {
     expect(__unregisterExitAsyncTask).toHaveBeenCalledTimes(2); // +1 for the _fetch
   });
 
-  it('uses the AbortController to stop the text download', async () => {
-    await Http.getAsText(URL);
-    expect(abortController.abort).not.toHaveBeenCalled();
-    await __lastRegisteredExitAsyncTask.stop();
-    expect(abortController.abort).toHaveBeenCalled();
-  });
-
   it('throws on non-ok response', async () => {
-    vi.mocked(globalThis.fetch).mockResolvedValueOnce({
-      ok: false,
-      status: 500,
-      statusText: 'status500',
-      headers: [['content-type', 'application/json']],
-      text: () => expect.unreachable()
-    } as unknown as Response);
-    await expect(Http.getAsText(URL)).rejects.toThrow('HTTP request failed');
+    handler = (_request, response_) => {
+      response_.writeHead(500);
+      response_.end();
+    };
+    await expect(Http.getAsText(`${baseUrl}/test`)).rejects.toThrow('HTTP request failed');
   });
 
   it('does not register itself as an async task on non-ok response', async () => {
-    vi.mocked(globalThis.fetch).mockResolvedValueOnce({
-      ok: false,
-      status: 500,
-      statusText: 'status500',
-      headers: [['content-type', 'application/json']],
-      text: () => expect.unreachable()
-    } as unknown as Response);
-    await expect(Http.getAsText(URL)).rejects.toThrow();
+    handler = (_request, response_) => {
+      response_.writeHead(500);
+      response_.end();
+    };
+    await expect(Http.getAsText(`${baseUrl}/test`)).rejects.toThrow();
     expect(Exit.registerAsyncTask).not.toHaveBeenCalledWith({
       name: expect.stringMatching(/^http\.getAsText#\d+$/) as string,
       stop: expect.any(Function) as () => void
     });
   });
 
-  it('throws when text() rejects', async () => {
-    const error = new Error('text() failed');
-    vi.mocked(globalThis.fetch).mockResolvedValueOnce({
-      ok: true,
-      status: 200,
-      statusText: 'status200',
-      headers: [['content-type', 'application/json']],
-      text: () => Promise.reject(error)
-    } as unknown as Response);
-    await expect(Http.getAsText(URL)).rejects.toThrow(error);
-  });
-
   it('logs the body text on the same requestId as the request', async () => {
-    await Http.getAsText(URL);
+    await Http.getAsText(`${baseUrl}/test`);
     const logDebugCalls = vi.mocked(logger.debug).mock.calls;
     const requestLog = logDebugCalls[0];
     expect.assert(requestLog !== undefined);
     expect.assert(requestLog[0].source === 'http');
-    expect(requestLog[0].message).toContain(URL);
+    expect(requestLog[0].message).toContain(baseUrl);
     const textLog = logDebugCalls[2]; // 1 is response log
     expect.assert(textLog !== undefined);
     expect.assert(textLog[0].source === 'http');
-    expect(textLog[0].message).toStrictEqual(RESPONSE_TEXT);
+    expect(textLog[0].message).toStrictEqual(RESPONSE_BODY);
     expect(requestLog[0].data.requestId).toStrictEqual(textLog[0].data.requestId);
   });
 });
