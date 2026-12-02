@@ -1,4 +1,6 @@
 import { it, expect, vi, beforeEach, describe } from 'vitest';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import type { Http as HttpType } from './Http.js';
 import { Exit } from './Exit.js';
 import { logger } from './logger.js';
@@ -136,6 +138,49 @@ describe('Http.fetch', () => {
       method: 'POST',
       headers: { 'x-foo': 'bar' },
       signal: abortController.signal
+    });
+  });
+
+  describe('proxy', () => {
+    it('routes the request through the proxy with the full target URL as path and correct Host header', async () => {
+      let receivedPath = '';
+      let receivedHost = '';
+      const server = createServer((request, response_) => {
+        receivedPath = request.url ?? '';
+        receivedHost = request.headers['host'] as string;
+        response_.writeHead(200);
+        response_.end('proxied');
+      });
+      await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+      const { port } = server.address() as AddressInfo;
+      try {
+        // eslint-disable-next-line sonarjs/no-clear-text-protocols
+        const result = await Http.fetch('http://proxy-only:1234/test/page.html', {
+          proxy: `http://127.0.0.1:${port}`
+        });
+        expect(result.status).toBe(200);
+        // eslint-disable-next-line sonarjs/no-clear-text-protocols
+        expect(receivedPath).toBe('http://proxy-only:1234/test/page.html');
+        expect(receivedHost).toBe('proxy-only:1234');
+      } finally {
+        await new Promise<void>((resolve) => server.close(() => resolve()));
+      }
+    });
+
+    it('does not call globalThis.fetch when proxy is specified', async () => {
+      const server = createServer((_request, response_) => {
+        response_.writeHead(200);
+        response_.end('');
+      });
+      await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+      const { port } = server.address() as AddressInfo;
+      try {
+        // eslint-disable-next-line sonarjs/no-clear-text-protocols
+        await Http.fetch('http://proxy-only:1234/test', { proxy: `http://127.0.0.1:${port}` });
+        expect(globalThis.fetch).not.toHaveBeenCalled();
+      } finally {
+        await new Promise<void>((resolve) => server.close(() => resolve()));
+      }
     });
   });
 });

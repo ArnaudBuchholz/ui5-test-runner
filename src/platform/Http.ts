@@ -1,3 +1,4 @@
+import { request as httpRequest } from 'node:http';
 import { logger } from './logger.js';
 import { Exit } from './Exit.js';
 
@@ -6,10 +7,63 @@ let _lastRequestId = 0;
 type FetchInit = RequestInit & {
   requestId?: number;
   controller?: AbortController;
+  proxy?: string;
 };
 
+const _httpHeaderEntries = (headers: Record<string, string | string[] | undefined>): [string, string][] =>
+  Object.entries(headers).flatMap(([k, v]) => {
+    if (Array.isArray(v)) return v.map((s) => [k, s] as [string, string]);
+    if (v === undefined) return [];
+    return [[k, v] as [string, string]];
+  });
+
+const _fetchViaProxy = (
+  url: string,
+  proxyUrl: string,
+  init: RequestInit & { signal: AbortSignal }
+): Promise<Response> =>
+  new Promise((resolve, reject) => {
+    const target = new URL(url);
+    const proxy = new URL(proxyUrl);
+    const request = httpRequest(
+      {
+        hostname: proxy.hostname,
+        port: parseInt(proxy.port || '80'),
+        method: init.method ?? 'GET',
+        path: url,
+        headers: {
+          Host: target.host,
+          ...(init.headers as Record<string, string> | undefined)
+        }
+      },
+      (incomingMessage) => {
+        const chunks: Buffer[] = [];
+        incomingMessage.on('data', (chunk: Buffer) => {
+          chunks.push(chunk);
+        });
+        incomingMessage.on('end', () => {
+          const headers = new Headers(_httpHeaderEntries(incomingMessage.headers));
+          resolve(
+            new Response(Buffer.concat(chunks), {
+              status: incomingMessage.statusCode ?? 200,
+              statusText: incomingMessage.statusMessage ?? '',
+              headers
+            })
+          );
+        });
+        incomingMessage.on('error', reject);
+      }
+    );
+    const { signal } = init;
+    const onAbort = () => request.destroy(new DOMException('The operation was aborted.', 'AbortError'));
+    signal.addEventListener('abort', onAbort, { once: true });
+    request.on('close', () => signal.removeEventListener('abort', onAbort));
+    request.on('error', reject);
+    request.end();
+  });
+
 const _fetch = async (url: string, init?: FetchInit): Promise<Response> => {
-  const { requestId = ++_lastRequestId, controller = new AbortController(), ...fetchInit } = init ?? {};
+  const { requestId = ++_lastRequestId, controller = new AbortController(), proxy, ...fetchInit } = init ?? {};
   let abortForwarder: (() => void) | undefined;
   if (init?.signal) {
     abortForwarder = () => controller.abort();
@@ -26,10 +80,13 @@ const _fetch = async (url: string, init?: FetchInit): Promise<Response> => {
     data: { requestId, init: loggedInit }
   });
   try {
-    const response = await fetch(url, {
-      ...fetchInit,
-      signal: controller.signal
-    });
+    const response =
+      proxy === undefined
+        ? await fetch(url, {
+            ...fetchInit,
+            signal: controller.signal
+          })
+        : await _fetchViaProxy(url, proxy, { ...fetchInit, signal: controller.signal });
     const headers: Record<string, string | string[]> = Object.fromEntries(response.headers);
     logger.debug({
       source: 'http',
@@ -48,7 +105,7 @@ const _fetch = async (url: string, init?: FetchInit): Promise<Response> => {
 };
 
 export const Http = {
-  async fetch(url: string, init?: RequestInit): Promise<Response> {
+  async fetch(url: string, init?: RequestInit & { proxy?: string }): Promise<Response> {
     return _fetch(url, init);
   },
 
