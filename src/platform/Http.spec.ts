@@ -170,6 +170,33 @@ describe('Http.fetch', () => {
       }
     });
   });
+
+  describe('redirects', () => {
+    it('follows a 301 redirect to its Location', async () => {
+      let redirectServer: ReturnType<typeof createServer> | undefined;
+      await new Promise<void>((resolve) => {
+        redirectServer = createServer((request, response_) => {
+          response_.writeHead(200, { 'content-type': 'text/plain' });
+          response_.end('final');
+        });
+        redirectServer.listen(0, '127.0.0.1', resolve);
+      });
+      const { port: finalPort } = (redirectServer as ReturnType<typeof createServer>).address() as AddressInfo;
+      handler = (_request, response_) => {
+        response_.writeHead(301, { location: `http://127.0.0.1:${finalPort}/final` });
+        response_.end();
+      };
+      try {
+        const result = await Http.fetch(`${baseUrl}/redirect`);
+        expect(result.status).toBe(200);
+        expect(await result.text()).toBe('final');
+      } finally {
+        await new Promise<void>((resolve) =>
+          (redirectServer as ReturnType<typeof createServer>).close(() => resolve())
+        );
+      }
+    });
+  });
 });
 
 describe('Http.getAsText', () => {

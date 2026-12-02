@@ -18,26 +18,37 @@ const _httpHeaderEntries = (headers: Record<string, string | string[] | undefine
     return [[k, v] as [string, string]];
   });
 
+const _normalizeHeaders = (headers: HeadersInit | undefined): Record<string, string> => {
+  if (headers === undefined) return {};
+  if (headers instanceof Headers) return Object.fromEntries(headers.entries());
+  if (Array.isArray(headers)) return Object.fromEntries(headers);
+  return headers;
+};
+
+const MAX_REDIRECTS = 10;
+
 const _httpFetch = (
   url: string,
   proxy: string | undefined,
-  init: RequestInit & { signal: AbortSignal }
+  init: RequestInit & { signal: AbortSignal },
+  hops = 0
 ): Promise<Response> =>
   new Promise((resolve, reject) => {
     const target = new URL(url);
     const isProxy = proxy !== undefined;
     const endpoint = isProxy ? new URL(proxy) : target;
-    const isHttps = !isProxy && target.protocol === 'https:';
-    const requestFunction = isHttps ? httpsRequest : httpRequest;
+    const isConnectionIsHttps = endpoint.protocol === 'https:';
+    const requestFunction = isConnectionIsHttps ? httpsRequest : httpRequest;
+    const defaultPort = isConnectionIsHttps ? '443' : '80';
     const request = requestFunction(
       {
         hostname: endpoint.hostname,
-        port: parseInt(endpoint.port || (isHttps ? '443' : '80')),
+        port: Number(endpoint.port || defaultPort),
         method: init.method ?? 'GET',
-        path: isProxy ? url : target.pathname + target.search + (target.hash || ''),
+        path: isProxy ? url : target.pathname + target.search,
         headers: {
           Host: target.host,
-          ...(init.headers as Record<string, string> | undefined)
+          ..._normalizeHeaders(init.headers)
         }
       },
       (incomingMessage) => {
@@ -46,10 +57,16 @@ const _httpFetch = (
           chunks.push(chunk);
         });
         incomingMessage.on('end', () => {
+          const statusCode = incomingMessage.statusCode ?? 200;
+          const location = incomingMessage.headers['location'];
+          if (location !== undefined && hops < MAX_REDIRECTS && statusCode >= 300 && statusCode < 400) {
+            resolve(_httpFetch(location, proxy, init, hops + 1));
+            return;
+          }
           const headers = new Headers(_httpHeaderEntries(incomingMessage.headers));
           resolve(
             new Response(Buffer.concat(chunks), {
-              status: incomingMessage.statusCode ?? 200,
+              status: statusCode,
               statusText: incomingMessage.statusMessage ?? '',
               headers
             })
