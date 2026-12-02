@@ -1,0 +1,9 @@
+{
+  "batchId": "WEBDRIVERIO_HTTP_PROXY",
+  "batchLabel": "WebdriverIO chrome with HTTP proxy",
+  "cwd": "../capabilities",
+  "driver": "webdriverio",
+  "ui5": "http://localhost:8080",
+  "httpProxy": "http://localhost:8084",
+  "url": ["http://proxy-only:0/test/testsuite.qunit.html"]
+}

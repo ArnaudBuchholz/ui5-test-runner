@@ -1,0 +1,9 @@
+{
+  "batchId": "PLAYWRIGHT_HTTP_PROXY",
+  "batchLabel": "Playwright chromium with HTTP proxy",
+  "cwd": "../capabilities",
+  "driver": "playwright",
+  "ui5": "http://localhost:8080",
+  "httpProxy": "http://localhost:8084",
+  "url": ["http://proxy-only:0/test/testsuite.qunit.html"]
+}
