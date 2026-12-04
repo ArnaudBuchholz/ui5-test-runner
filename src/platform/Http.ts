@@ -1,5 +1,7 @@
 import { request as httpRequest } from 'node:http';
+import type { IncomingMessage } from 'node:http';
 import { request as httpsRequest } from 'node:https';
+import { connect as tlsConnect } from 'node:tls';
 import { logger } from './logger.js';
 import { Exit } from './Exit.js';
 
@@ -39,55 +41,95 @@ const _httpFetch = (
 ): Promise<Response> =>
   new Promise((resolve, reject) => {
     const target = new URL(url);
+    const { signal } = init;
+    const headers = { Host: target.host, ..._normalizeHeaders(init.headers) };
+
+    const onResponse = (incomingMessage: IncomingMessage): void => {
+      const chunks: Buffer[] = [];
+      incomingMessage.on('data', (chunk: Buffer) => {
+        chunks.push(chunk);
+      });
+      incomingMessage.on('end', () => {
+        const statusCode = incomingMessage.statusCode ?? 200;
+        const location = incomingMessage.headers['location'];
+        if (location !== undefined && hops < MAX_REDIRECTS && statusCode >= 300 && statusCode < 400) {
+          const nextUrl = new URL(location, url);
+          const nextInit =
+            nextUrl.origin === target.origin ? init : { ...init, headers: _stripAuthorization(init.headers) };
+          resolve(_httpFetch(nextUrl.href, proxy, nextInit, hops + 1));
+          return;
+        }
+        const responseHeaders = new Headers(_httpHeaderEntries(incomingMessage.headers));
+        resolve(
+          new Response(NULL_BODY_STATUSES.has(statusCode) ? null : Buffer.concat(chunks), {
+            status: statusCode,
+            statusText: incomingMessage.statusMessage ?? '',
+            headers: responseHeaders
+          })
+        );
+      });
+      incomingMessage.on('error', reject);
+    };
+
+    const wireRequest = (request: ReturnType<typeof httpRequest>): void => {
+      const onAbort = () => request.destroy(new DOMException('The operation was aborted.', 'AbortError'));
+      signal.addEventListener('abort', onAbort, { once: true });
+      request.on('close', () => signal.removeEventListener('abort', onAbort));
+      request.on('error', reject);
+      request.end();
+    };
+
+    if (proxy !== undefined && target.protocol === 'https:') {
+      const proxyUrl = new URL(proxy);
+      const targetPort = Number(target.port || '443');
+      const connectRequest = httpRequest({
+        hostname: proxyUrl.hostname,
+        port: Number(proxyUrl.port || '80'),
+        method: 'CONNECT',
+        path: `${target.hostname}:${targetPort}`,
+        headers: { Host: `${target.hostname}:${targetPort}` }
+      });
+      connectRequest.on('connect', (response, socket) => {
+        if (response.statusCode !== 200) {
+          socket.destroy();
+          reject(new Error(`Proxy refused CONNECT with status ${response.statusCode}`));
+          return;
+        }
+        wireRequest(
+          httpsRequest(
+            {
+              hostname: target.hostname,
+              port: targetPort,
+              method: init.method ?? 'GET',
+              path: target.pathname + target.search,
+              headers,
+              createConnection: () => tlsConnect({ socket, servername: target.hostname })
+            },
+            onResponse
+          )
+        );
+      });
+      connectRequest.on('error', reject);
+      connectRequest.end();
+      return;
+    }
+
     const isProxy = proxy !== undefined;
     const endpoint = isProxy ? new URL(proxy) : target;
-    const isConnectionIsHttps = endpoint.protocol === 'https:';
-    const requestFunction = isConnectionIsHttps ? httpsRequest : httpRequest;
-    const defaultPort = isConnectionIsHttps ? '443' : '80';
-    const request = requestFunction(
-      {
-        hostname: endpoint.hostname,
-        port: Number(endpoint.port || defaultPort),
-        method: init.method ?? 'GET',
-        path: isProxy ? url : target.pathname + target.search,
-        headers: {
-          Host: target.host,
-          ..._normalizeHeaders(init.headers)
-        }
-      },
-      (incomingMessage) => {
-        const chunks: Buffer[] = [];
-        incomingMessage.on('data', (chunk: Buffer) => {
-          chunks.push(chunk);
-        });
-        incomingMessage.on('end', () => {
-          const statusCode = incomingMessage.statusCode ?? 200;
-          const location = incomingMessage.headers['location'];
-          if (location !== undefined && hops < MAX_REDIRECTS && statusCode >= 300 && statusCode < 400) {
-            const nextUrl = new URL(location, url);
-            const nextInit =
-              nextUrl.origin === target.origin ? init : { ...init, headers: _stripAuthorization(init.headers) };
-            resolve(_httpFetch(nextUrl.href, proxy, nextInit, hops + 1));
-            return;
-          }
-          const headers = new Headers(_httpHeaderEntries(incomingMessage.headers));
-          resolve(
-            new Response(NULL_BODY_STATUSES.has(statusCode) ? null : Buffer.concat(chunks), {
-              status: statusCode,
-              statusText: incomingMessage.statusMessage ?? '',
-              headers
-            })
-          );
-        });
-        incomingMessage.on('error', reject);
-      }
+    const isEndpointIsHttps = endpoint.protocol === 'https:';
+    const requestFunction = isEndpointIsHttps ? httpsRequest : httpRequest;
+    wireRequest(
+      requestFunction(
+        {
+          hostname: endpoint.hostname,
+          port: Number(endpoint.port || (isEndpointIsHttps ? '443' : '80')),
+          method: init.method ?? 'GET',
+          path: isProxy ? url : target.pathname + target.search,
+          headers
+        },
+        onResponse
+      )
     );
-    const { signal } = init;
-    const onAbort = () => request.destroy(new DOMException('The operation was aborted.', 'AbortError'));
-    signal.addEventListener('abort', onAbort, { once: true });
-    request.on('close', () => signal.removeEventListener('abort', onAbort));
-    request.on('error', reject);
-    request.end();
   });
 
 const _fetch = async (url: string, init?: FetchInit): Promise<Response> => {

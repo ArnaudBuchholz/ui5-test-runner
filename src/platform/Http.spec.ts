@@ -2,6 +2,7 @@ import { it, expect, vi, beforeAll, afterAll, beforeEach, describe } from 'vites
 import { createServer } from 'node:http';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import type { Duplex } from 'node:stream';
 import type { Http as HttpType } from './Http.js';
 import { Exit } from './Exit.js';
 import { logger } from './logger.js';
@@ -174,6 +175,49 @@ describe('Http.fetch', () => {
         await Http.fetch(`${baseUrl}/test`); // no proxy option
         expect(isProxyHit).toBe(false);
         expect(lastRequest.url).toBe('/test'); // plain path, not full URL
+      } finally {
+        await new Promise<void>((resolve) => proxyServer.close(() => resolve()));
+      }
+    });
+
+    it('tunnels an HTTPS target through the proxy using CONNECT', async () => {
+      const outcome = Promise.withResolvers<{ via: string; authority?: string }>();
+      let tunnelSocket: Duplex | undefined;
+      const proxyServer = createServer((request, response_) => {
+        outcome.resolve({ via: 'request', authority: request.url });
+        response_.writeHead(200);
+        response_.end();
+      });
+      proxyServer.on('connect', (request, socket) => {
+        tunnelSocket = socket;
+        socket.on('error', () => {}); // ignore the reset once the doomed TLS handshake starts
+        outcome.resolve({ via: 'connect', authority: request.url });
+        socket.write('HTTP/1.1 200 Connection Established\r\n\r\n');
+      });
+      await new Promise<void>((resolve) => proxyServer.listen(0, '127.0.0.1', resolve));
+      const { port } = proxyServer.address() as AddressInfo;
+      try {
+        void Http.fetch('https://example.com:8443/page.html', { proxy: `http://127.0.0.1:${port}` }).catch(() => {});
+        expect(await outcome.promise).toStrictEqual({ via: 'connect', authority: 'example.com:8443' });
+      } finally {
+        tunnelSocket?.destroy();
+        await new Promise<void>((resolve) => proxyServer.close(() => resolve()));
+      }
+    });
+
+    it('rejects when the proxy refuses the CONNECT tunnel', async () => {
+      const proxyServer = createServer();
+      proxyServer.on('connect', (_request, socket) => {
+        socket.on('error', () => {});
+        socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
+        socket.end();
+      });
+      await new Promise<void>((resolve) => proxyServer.listen(0, '127.0.0.1', resolve));
+      const { port } = proxyServer.address() as AddressInfo;
+      try {
+        await expect(
+          Http.fetch('https://example.com:8443/page.html', { proxy: `http://127.0.0.1:${port}` })
+        ).rejects.toThrow();
       } finally {
         await new Promise<void>((resolve) => proxyServer.close(() => resolve()));
       }
