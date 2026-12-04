@@ -316,6 +316,12 @@ export const options = [
     description: 'display the list of available options and exit'
   },
   {
+    name: 'httpProxy',
+    type: 'url',
+    batchForwarded: true,
+    description: 'HTTP proxy URL forwarded to the browser driver'
+  },
+  {
     name: 'if',
     type: 'string',
     description: 'skip execution if the expression evaluates to falsy'

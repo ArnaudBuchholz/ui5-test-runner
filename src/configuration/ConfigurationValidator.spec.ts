@@ -634,3 +634,21 @@ describe('llm implies ci and noBanner (example of derivations)', () => {
     expect(configuration.llm).toBeUndefined();
   });
 });
+
+describe('httpProxy validation', () => {
+  it('passes when httpProxy is set with puppeteer + chrome', async () => {
+    await expect(
+      ConfigurationValidator.validate({
+        httpProxy: 'https://proxy.example.com:8080',
+        driver: 'puppeteer',
+        browser: 'chrome'
+      })
+    ).resolves.not.toThrow();
+  });
+
+  it('passes when httpProxy is set with playwright', async () => {
+    await expect(
+      ConfigurationValidator.validate({ httpProxy: 'https://proxy.example.com:8080', driver: 'playwright' })
+    ).resolves.not.toThrow();
+  });
+});

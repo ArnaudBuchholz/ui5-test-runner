@@ -83,3 +83,16 @@ it('does not set WDIO_LOG_PATH', async () => {
   await browser.setup({});
   expect(process.env['WDIO_LOG_PATH']).toBeUndefined();
 });
+
+it('passes --proxy-server flag in goog:chromeOptions when httpProxy is set', async () => {
+  const remoteMock = vi.fn().mockResolvedValue(makeRemoteBrowser());
+  npmImportSpy.mockResolvedValue({ remote: remoteMock });
+
+  const browser = await factory(NO_CONFIGURATION);
+  await browser.setup({ httpProxy: 'https://proxy.example.com:8080' });
+
+  const chromeArguments = expect.arrayContaining(['--proxy-server=https://proxy.example.com:8080']) as unknown;
+  const chromeOptions = expect.objectContaining({ args: chromeArguments }) as unknown;
+  const capabilities = expect.objectContaining({ 'goog:chromeOptions': chromeOptions }) as unknown;
+  expect(remoteMock).toHaveBeenCalledWith(expect.objectContaining({ capabilities }));
+});

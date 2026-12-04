@@ -14,6 +14,18 @@ export const descriptor: BrowserDriverDescriptor = {
   screenshotFormat: '.png'
 };
 
+const firefoxProxyPreferences = (httpProxy: string): Record<string, unknown> => {
+  const { hostname, port } = new URL(httpProxy);
+  const proxyPort = Number(port || '80');
+  return {
+    'network.proxy.type': 1,
+    'network.proxy.http': hostname,
+    'network.proxy.http_port': proxyPort,
+    'network.proxy.ssl': hostname,
+    'network.proxy.ssl_port': proxyPort
+  };
+};
+
 export const factory = async (configuration: Configuration, signal: AbortSignal): Promise<IBrowser> => {
   const puppeteer = await Npm.import(configuration, 'puppeteer');
   const launch = (puppeteer as { launch: typeof launchFunction }).launch;
@@ -26,7 +38,8 @@ export const factory = async (configuration: Configuration, signal: AbortSignal)
   const launchAndInstallIfNeeded = async (settings: BrowserSettings): Promise<BrowserCapabilities> => {
     const target = settings.browser ?? 'chrome';
     const arguments_ = [
-      settings.viewport ? `--window-size=${settings.viewport.width},${settings.viewport.height}` : '--start-maximized'
+      settings.viewport ? `--window-size=${settings.viewport.width},${settings.viewport.height}` : '--start-maximized',
+      ...(target === 'chrome' && settings.httpProxy !== undefined ? [`--proxy-server=${settings.httpProxy}`] : [])
     ];
     const chromeLaunchOptions = buildChromeLaunchOptions(settings.options, arguments_, target === 'chrome');
     const launchOptions: Parameters<typeof launch>[0] = {
@@ -35,6 +48,8 @@ export const factory = async (configuration: Configuration, signal: AbortSignal)
       defaultViewport: null,
       handleSIGINT: false,
       signal,
+      ...(target === 'firefox' &&
+        settings.httpProxy !== undefined && { extraPrefsFirefox: firefoxProxyPreferences(settings.httpProxy) }),
       ...chromeLaunchOptions
     };
     logger.debug({ source: 'puppeteer', message: 'launching browser' });

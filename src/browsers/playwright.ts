@@ -33,7 +33,8 @@ export const factory = async (configuration: Configuration, signal: AbortSignal)
     const launchOptions = {
       headless: !settings.visible,
       handleSIGINT: false,
-      ...buildChromeLaunchOptions(settings.options)
+      ...buildChromeLaunchOptions(settings.options),
+      ...(settings.httpProxy !== undefined && { proxy: { server: settings.httpProxy } })
     };
     logger.debug({ source: 'playwright', message: 'launching browser' });
     try {

@@ -170,3 +170,10 @@ describe('seleniumApiTimeout', () => {
     await expect(window.screenshot('/tmp/shot.png')).rejects.toThrow('session may have expired');
   });
 });
+
+it('adds --proxy-server argument when httpProxy is set', async () => {
+  const { options } = setupMocks();
+  const browser = await factory(NO_CONFIGURATION);
+  await browser.setup({ httpProxy: 'https://proxy.example.com:8080', visible: false });
+  expect(options.addArguments.mock.calls[0]).toContain('--proxy-server=https://proxy.example.com:8080');
+});

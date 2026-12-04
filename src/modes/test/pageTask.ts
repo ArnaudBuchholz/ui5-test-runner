@@ -183,7 +183,10 @@ const tryToFetchThePageFirst = async (url: string, pageId: number, configuration
       );
       headers['Authorization'] = `Basic ${credentials}`;
     }
-    const response = await Http.fetch(url, { headers });
+    const response = await Http.fetch(url, {
+      headers,
+      ...(configuration.httpProxy !== undefined && { proxy: configuration.httpProxy })
+    });
     if (!response.ok) {
       throw new Error(`Unexpected status code ${response.status}`);
     }

@@ -1,0 +1,9 @@
+{
+  "batchId": "PUPPETEER_HTTP_PROXY",
+  "batchLabel": "Puppeteer chrome with HTTP proxy",
+  "cwd": "../capabilities",
+  "driver": "puppeteer",
+  "ui5": "http://localhost:8080",
+  "httpProxy": "http://localhost:8084",
+  "url": ["http://proxy-only:0/test/testsuite.qunit.html"]
+}

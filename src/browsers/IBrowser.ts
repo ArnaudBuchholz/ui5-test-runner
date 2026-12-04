@@ -22,6 +22,7 @@ export type BrowserSettings = {
   basicAuthentication?: { username: string; password: ISecretValue };
   browser?: string;
   isolation?: BrowserIsolation;
+  httpProxy?: string;
   options?: Record<string, unknown>;
 };
 

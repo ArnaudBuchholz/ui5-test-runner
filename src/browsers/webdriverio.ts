@@ -55,7 +55,8 @@ export const factory = async (configuration: Configuration): Promise<IBrowser> =
           'goog:chromeOptions': buildChromeLaunchOptions(settings.options, [
             ...(settings.visible ? [] : ['--headless']),
             '--start-maximized',
-            ...(settings.viewport ? [`--window-size=${settings.viewport.width},${settings.viewport.height}`] : [])
+            ...(settings.viewport ? [`--window-size=${settings.viewport.width},${settings.viewport.height}`] : []),
+            ...(settings.httpProxy === undefined ? [] : [`--proxy-server=${settings.httpProxy}`])
           ])
         }
       });

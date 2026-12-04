@@ -24,6 +24,7 @@ export const setupBrowser = async (configuration: Configuration): Promise<Browse
     device: browserDevice,
     browser: configuration.browser ?? getDescriptor(driver).defaultBrowser,
     isolation: isBrowserIsolation(configuration.isolation) ? configuration.isolation : undefined,
+    httpProxy: configuration.httpProxy,
     options: configuration.browserOptions,
     basicAuthentication:
       configuration.browserBasicAuthUsername === undefined || configuration.browserBasicAuthPassword === undefined

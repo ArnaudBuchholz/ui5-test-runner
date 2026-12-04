@@ -205,6 +205,12 @@ describe('makePageTask', () => {
     );
   });
 
+  it('passes proxy option to Http.fetch when httpProxy is configured', async () => {
+    setupHappyPath([QUNIT_DONE, HAPPY_RESULTS]);
+    await runTask({ httpProxy: 'http://localhost:8084' });
+    expect(Http.fetch).toHaveBeenCalledWith(PAGE_URL, expect.objectContaining({ proxy: 'http://localhost:8084' }));
+  });
+
   it('rejects and logs progress with remove when fetch returns non-ok status', async () => {
     const builder = makeBuilder();
     vi.mocked(getReportBuilder).mockReturnValue(builder as unknown as TestReportBuilder);
