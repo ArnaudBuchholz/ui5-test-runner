@@ -158,17 +158,6 @@ export const validations: Array<(configuration: Configuration) => void> = [
   },
   (configuration) => {
     if (
-      Object.hasOwn(configuration, 'httpProxy') &&
-      !punyexpr("(driver !== 'puppeteer' || browser !== 'firefox')")(configuration)
-    ) {
-      throw OptionValidationError.createValidationError(
-        indexedOptions.httpProxy,
-        'httpProxy is not supported with puppeteer + firefox'
-      );
-    }
-  },
-  (configuration) => {
-    if (
       Object.hasOwn(configuration, 'isolation') &&
       !punyexpr("(isolation !== 'context' || driver === 'puppeteer' || driver === 'playwright')")(configuration)
     ) {

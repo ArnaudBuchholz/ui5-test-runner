@@ -14,6 +14,18 @@ export const descriptor: BrowserDriverDescriptor = {
   screenshotFormat: '.png'
 };
 
+const firefoxProxyPreferences = (httpProxy: string): Record<string, unknown> => {
+  const { hostname, port } = new URL(httpProxy);
+  const proxyPort = Number(port || '80');
+  return {
+    'network.proxy.type': 1,
+    'network.proxy.http': hostname,
+    'network.proxy.http_port': proxyPort,
+    'network.proxy.ssl': hostname,
+    'network.proxy.ssl_port': proxyPort
+  };
+};
+
 export const factory = async (configuration: Configuration, signal: AbortSignal): Promise<IBrowser> => {
   const puppeteer = await Npm.import(configuration, 'puppeteer');
   const launch = (puppeteer as { launch: typeof launchFunction }).launch;
@@ -36,6 +48,8 @@ export const factory = async (configuration: Configuration, signal: AbortSignal)
       defaultViewport: null,
       handleSIGINT: false,
       signal,
+      ...(target === 'firefox' &&
+        settings.httpProxy !== undefined && { extraPrefsFirefox: firefoxProxyPreferences(settings.httpProxy) }),
       ...chromeLaunchOptions
     };
     logger.debug({ source: 'puppeteer', message: 'launching browser' });

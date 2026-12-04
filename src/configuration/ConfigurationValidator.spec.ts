@@ -651,22 +651,4 @@ describe('httpProxy validation', () => {
       ConfigurationValidator.validate({ httpProxy: 'https://proxy.example.com:8080', driver: 'playwright' })
     ).resolves.not.toThrow();
   });
-
-  it('throws when httpProxy is set with puppeteer + firefox', async () => {
-    let capturedError: unknown;
-    try {
-      await ConfigurationValidator.validate({
-        httpProxy: 'https://proxy.example.com:8080',
-        driver: 'puppeteer',
-        browser: 'firefox'
-      });
-    } catch (error) {
-      capturedError = error;
-    }
-    expect.assert(capturedError instanceof OptionValidationError);
-    expect(capturedError.option).toStrictEqual(indexedOptions.httpProxy);
-    expect(capturedError.message).toStrictEqual(
-      'invalid use of httpProxy: httpProxy is not supported with puppeteer + firefox'
-    );
-  });
 });

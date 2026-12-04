@@ -7,10 +7,6 @@ batchForwarded: yes
 keywords:
   - browser
   - capabilities
-validation:
-  - message: "httpProxy is not supported with puppeteer + firefox"
-    conditions:
-      - "driver !== 'puppeteer' || browser !== 'firefox'"
 relations:
   see-also:
     - options/browserOptions
@@ -38,11 +34,10 @@ Driver support:
 | Driver | Mechanism |
 |---|---|
 | `puppeteer` (Chrome) | `--proxy-server=<url>` Chrome flag |
+| `puppeteer` (Firefox) | `network.proxy.*` Firefox preferences |
 | `playwright` (Chromium) | Native `proxy: { server }` launch option |
 | `webdriverio` | `--proxy-server=<url>` Chrome flag |
 | `selenium-webdriver` | `--proxy-server=<url>` Chrome flag |
-
-Puppeteer with Firefox does not support this option (Chrome flags are not forwarded to Firefox).
 
 ## Example
 

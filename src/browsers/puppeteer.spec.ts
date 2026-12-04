@@ -220,7 +220,29 @@ it('passes --proxy-server flag to launch when httpProxy is set and browser is ch
   );
 });
 
-it('does not pass --proxy-server when browser is firefox', async () => {
+it('passes firefox proxy preferences to launch when httpProxy is set and browser is firefox', async () => {
+  const page = makePage();
+  const browser = makeBrowser(page);
+  const launch = vi.fn().mockResolvedValue(browser);
+  npmImportSpy.mockResolvedValue({ launch });
+
+  const instance = await factory(NO_CONFIGURATION, ABORT_SIGNAL);
+  await instance.setup({ browser: 'firefox', httpProxy: 'https://proxy.example.com:8080' });
+
+  expect(launch).toHaveBeenCalledWith(
+    expect.objectContaining({
+      extraPrefsFirefox: {
+        'network.proxy.type': 1,
+        'network.proxy.http': 'proxy.example.com',
+        'network.proxy.http_port': 8080,
+        'network.proxy.ssl': 'proxy.example.com',
+        'network.proxy.ssl_port': 8080
+      }
+    })
+  );
+});
+
+it('does not pass --proxy-server as a Chrome flag when browser is firefox', async () => {
   const page = makePage();
   const browser = makeBrowser(page);
   const launch = vi.fn().mockResolvedValue(browser);
