@@ -28,6 +28,9 @@ const _normalizeHeaders = (headers: HeadersInit | undefined): Record<string, str
 const MAX_REDIRECTS = 10;
 const NULL_BODY_STATUSES = new Set([101, 204, 205, 304]);
 
+const _stripAuthorization = (headers: HeadersInit | undefined): Record<string, string> =>
+  Object.fromEntries(Object.entries(_normalizeHeaders(headers)).filter(([k]) => k.toLowerCase() !== 'authorization'));
+
 const _httpFetch = (
   url: string,
   proxy: string | undefined,
@@ -61,7 +64,10 @@ const _httpFetch = (
           const statusCode = incomingMessage.statusCode ?? 200;
           const location = incomingMessage.headers['location'];
           if (location !== undefined && hops < MAX_REDIRECTS && statusCode >= 300 && statusCode < 400) {
-            resolve(_httpFetch(new URL(location, url).href, proxy, init, hops + 1));
+            const nextUrl = new URL(location, url);
+            const nextInit =
+              nextUrl.origin === target.origin ? init : { ...init, headers: _stripAuthorization(init.headers) };
+            resolve(_httpFetch(nextUrl.href, proxy, nextInit, hops + 1));
             return;
           }
           const headers = new Headers(_httpHeaderEntries(incomingMessage.headers));

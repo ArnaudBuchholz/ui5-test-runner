@@ -220,6 +220,46 @@ describe('Http.fetch', () => {
       expect(result.status).toBe(200);
       expect(await result.text()).toBe('final');
     });
+
+    it('strips the Authorization header when a redirect crosses origin', async () => {
+      let targetServer: ReturnType<typeof createServer> | undefined;
+      let receivedAuth: string | undefined = 'sentinel';
+      await new Promise<void>((resolve) => {
+        targetServer = createServer((request, response_) => {
+          receivedAuth = request.headers['authorization'];
+          response_.writeHead(200);
+          response_.end('final');
+        });
+        targetServer.listen(0, '127.0.0.1', resolve);
+      });
+      const { port } = (targetServer as ReturnType<typeof createServer>).address() as AddressInfo;
+      handler = (_request, response_) => {
+        response_.writeHead(301, { location: `http://127.0.0.1:${port}/final` });
+        response_.end();
+      };
+      try {
+        await Http.fetch(`${baseUrl}/redirect`, { headers: { Authorization: 'Basic abc' } });
+        expect(receivedAuth).toBeUndefined();
+      } finally {
+        await new Promise<void>((resolve) => (targetServer as ReturnType<typeof createServer>).close(() => resolve()));
+      }
+    });
+
+    it('keeps the Authorization header on a same-origin redirect', async () => {
+      let receivedAuth: string | undefined;
+      handler = (request, response_) => {
+        if (request.url === '/final') {
+          receivedAuth = request.headers['authorization'];
+          response_.writeHead(200);
+          response_.end('final');
+        } else {
+          response_.writeHead(301, { location: '/final' });
+          response_.end();
+        }
+      };
+      await Http.fetch(`${baseUrl}/redirect`, { headers: { Authorization: 'Basic abc' } });
+      expect(receivedAuth).toBe('Basic abc');
+    });
   });
 });
 
