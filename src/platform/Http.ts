@@ -33,6 +33,9 @@ const NULL_BODY_STATUSES = new Set([101, 204, 205, 304]);
 const _stripAuthorization = (headers: HeadersInit | undefined): Record<string, string> =>
   Object.fromEntries(Object.entries(_normalizeHeaders(headers)).filter(([k]) => k.toLowerCase() !== 'authorization'));
 
+const _writableBody = (body: BodyInit | null | undefined): string | Uint8Array | undefined =>
+  typeof body === 'string' || body instanceof Uint8Array ? body : undefined;
+
 const _httpFetch = (
   url: string,
   proxy: string | undefined,
@@ -43,6 +46,7 @@ const _httpFetch = (
     const target = new URL(url);
     const { signal } = init;
     const headers = { Host: target.host, ..._normalizeHeaders(init.headers) };
+    const body = _writableBody(init.body);
 
     const onResponse = (incomingMessage: IncomingMessage): void => {
       const chunks: Buffer[] = [];
@@ -72,11 +76,15 @@ const _httpFetch = (
     };
 
     const wireRequest = (request: ReturnType<typeof httpRequest>): void => {
+      request.on('error', reject);
+      if (signal.aborted) {
+        request.destroy(new DOMException('The operation was aborted.', 'AbortError'));
+        return;
+      }
       const onAbort = () => request.destroy(new DOMException('The operation was aborted.', 'AbortError'));
       signal.addEventListener('abort', onAbort, { once: true });
       request.on('close', () => signal.removeEventListener('abort', onAbort));
-      request.on('error', reject);
-      request.end();
+      request.end(body);
     };
 
     if (proxy !== undefined && target.protocol === 'https:') {
@@ -135,7 +143,9 @@ const _httpFetch = (
 const _fetch = async (url: string, init?: FetchInit): Promise<Response> => {
   const { requestId = ++_lastRequestId, controller = new AbortController(), proxy, ...fetchInit } = init ?? {};
   let abortForwarder: (() => void) | undefined;
-  if (init?.signal) {
+  if (init?.signal?.aborted) {
+    controller.abort();
+  } else if (init?.signal) {
     abortForwarder = () => controller.abort();
     init.signal.addEventListener('abort', abortForwarder);
   }

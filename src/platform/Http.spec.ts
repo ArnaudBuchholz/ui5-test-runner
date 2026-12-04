@@ -116,6 +116,19 @@ describe('Http.fetch', () => {
     await expect(fetchPromise).rejects.toThrow();
   });
 
+  it('rejects without sending the request when the signal is already aborted', async () => {
+    let isServerHit = false;
+    handler = (_request, response_) => {
+      isServerHit = true;
+      response_.writeHead(200);
+      response_.end();
+    };
+    const externalController = new AbortController();
+    externalController.abort();
+    await expect(Http.fetch(`${baseUrl}/test`, { signal: externalController.signal })).rejects.toThrow();
+    expect(isServerHit).toBe(false);
+  });
+
   it('returns the Response object with correct status and body', async () => {
     const result = await Http.fetch(`${baseUrl}/test`);
     expect(result.status).toBe(200);
@@ -135,6 +148,21 @@ describe('Http.fetch', () => {
     await Http.fetch(`${baseUrl}/test`, { method: 'POST', headers: { 'x-foo': 'bar' } });
     expect(lastRequest.method).toBe('POST');
     expect(lastRequest.headers['x-foo']).toBe('bar');
+  });
+
+  it('sends the request body', async () => {
+    let received = '';
+    handler = (request, response_) => {
+      request.on('data', (chunk: Buffer) => {
+        received += chunk.toString();
+      });
+      request.on('end', () => {
+        response_.writeHead(200);
+        response_.end();
+      });
+    };
+    await Http.fetch(`${baseUrl}/test`, { method: 'POST', body: 'payload' });
+    expect(received).toBe('payload');
   });
 
   describe('proxy', () => {
