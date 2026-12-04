@@ -26,6 +26,7 @@ const _normalizeHeaders = (headers: HeadersInit | undefined): Record<string, str
 };
 
 const MAX_REDIRECTS = 10;
+const NULL_BODY_STATUSES = new Set([101, 204, 205, 304]);
 
 const _httpFetch = (
   url: string,
@@ -60,12 +61,12 @@ const _httpFetch = (
           const statusCode = incomingMessage.statusCode ?? 200;
           const location = incomingMessage.headers['location'];
           if (location !== undefined && hops < MAX_REDIRECTS && statusCode >= 300 && statusCode < 400) {
-            resolve(_httpFetch(location, proxy, init, hops + 1));
+            resolve(_httpFetch(new URL(location, url).href, proxy, init, hops + 1));
             return;
           }
           const headers = new Headers(_httpHeaderEntries(incomingMessage.headers));
           resolve(
-            new Response(Buffer.concat(chunks), {
+            new Response(NULL_BODY_STATUSES.has(statusCode) ? null : Buffer.concat(chunks), {
               status: statusCode,
               statusText: incomingMessage.statusMessage ?? '',
               headers

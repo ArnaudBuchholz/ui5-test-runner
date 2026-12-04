@@ -121,6 +121,15 @@ describe('Http.fetch', () => {
     expect(await result.text()).toBe(RESPONSE_BODY);
   });
 
+  it('returns the response for a 204 No Content status', async () => {
+    handler = (_request, response_) => {
+      response_.writeHead(204);
+      response_.end();
+    };
+    const result = await Http.fetch(`${baseUrl}/test`);
+    expect(result.status).toBe(204);
+  });
+
   it('sends the request with the provided method and headers', async () => {
     await Http.fetch(`${baseUrl}/test`, { method: 'POST', headers: { 'x-foo': 'bar' } });
     expect(lastRequest.method).toBe('POST');
@@ -195,6 +204,21 @@ describe('Http.fetch', () => {
           (redirectServer as ReturnType<typeof createServer>).close(() => resolve())
         );
       }
+    });
+
+    it('follows a redirect with a relative Location', async () => {
+      handler = (request, response_) => {
+        if (request.url === '/final') {
+          response_.writeHead(200, { 'content-type': 'text/plain' });
+          response_.end('final');
+        } else {
+          response_.writeHead(301, { location: '/final' });
+          response_.end();
+        }
+      };
+      const result = await Http.fetch(`${baseUrl}/redirect`);
+      expect(result.status).toBe(200);
+      expect(await result.text()).toBe('final');
     });
   });
 });
