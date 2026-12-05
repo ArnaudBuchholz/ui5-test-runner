@@ -12,6 +12,7 @@ import { secret } from './secret.js';
 import { string } from './string.js';
 import { timeout } from './timeout.js';
 import { url } from './url.js';
+import { ui5source } from './ui5Source.js';
 
 export const validators: { [key in OptionType]: OptionValidator<key> } = {
   boolean,
@@ -25,5 +26,6 @@ export const validators: { [key in OptionType]: OptionValidator<key> } = {
   secret,
   string,
   timeout,
+  'ui5-source': ui5source,
   url
 };

@@ -158,6 +158,26 @@ const testCases: {
     }
   },
   {
+    label: 'accepts --ui5 as a URL',
+    args: ['--ui5', 'https://ui5.sap.com/1.120.0'],
+    expected: { ui5: 'https://ui5.sap.com/1.120.0' }
+  },
+  {
+    label: 'accepts --ui5 as a version string',
+    args: ['--ui5', '1.120.0'],
+    expected: { ui5: '1.120.0' }
+  },
+  {
+    label: 'accepts --use-pom and --maven-url together',
+    args: ['--use-pom', '--maven-url', 'https://repo.example.com/nexus'],
+    expected: { usePom: true, mavenUrl: 'https://repo.example.com/nexus' }
+  },
+  {
+    label: 'accepts --ui5-cdn-url',
+    args: ['--ui5-cdn-url', 'https://my-mirror.internal/sapui5-rt-{version}.zip'],
+    expected: { ui5CdnUrl: 'https://my-mirror.internal/sapui5-rt-{version}.zip' }
+  },
+  {
     label: 'aggregate the errors',
     args: ['--page-timeout', '--cwd', '--url', 'a'],
     expected: {
