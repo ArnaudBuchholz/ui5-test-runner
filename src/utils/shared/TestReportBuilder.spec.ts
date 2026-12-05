@@ -375,3 +375,14 @@ it('takes care of the summary duration', () => {
   expect(reportBuilder.report.results.summary.duration).toBeGreaterThanOrEqual(100);
   vi.useRealTimers();
 });
+
+it('initializes the flaky summary count from undefined', () => {
+  reportBuilder.recordFlaky(3);
+  expect(reportBuilder.report.results.summary.flaky).toStrictEqual(3);
+});
+
+it('accumulates the flaky summary count across calls', () => {
+  reportBuilder.recordFlaky(2);
+  reportBuilder.recordFlaky(3);
+  expect(reportBuilder.report.results.summary.flaky).toStrictEqual(5);
+});

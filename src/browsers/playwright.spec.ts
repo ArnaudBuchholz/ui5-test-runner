@@ -28,6 +28,7 @@ const makeContext = () => ({
 const makeBrowser = (context: ReturnType<typeof makeContext>) => ({
   browserType: vi.fn().mockReturnValue({ name: vi.fn().mockReturnValue('chromium') }),
   version: vi.fn().mockReturnValue('120.0'),
+  on: vi.fn().mockReturnThis(),
   newContext: vi.fn().mockResolvedValue(context),
   close: vi.fn().mockResolvedValue(undefined)
 });
@@ -178,4 +179,64 @@ it('reuses a single shared context for every window without isolation', async ()
   await instance.newWindow({ pageId: 2, scripts: [], url: 'https://example.test/b' });
 
   expect(browser.newContext).toHaveBeenCalledOnce();
+});
+
+const makePage = () => ({
+  addInitScript: vi.fn().mockResolvedValue(undefined),
+  on: vi.fn().mockReturnThis(),
+  goto: vi.fn().mockResolvedValue(undefined),
+  evaluate: vi.fn().mockResolvedValue(undefined),
+  screenshot: vi.fn().mockResolvedValue(undefined),
+  close: vi.fn().mockResolvedValue(undefined)
+});
+
+it('aborts the window crashed signal when the browser disconnects', async () => {
+  const context = makeContext();
+  const browser = makeBrowser(context);
+  const chromium = { launch: vi.fn().mockResolvedValue(browser) };
+  npmImportSpy.mockResolvedValue({ chromium });
+
+  const instance = await factory(NO_CONFIGURATION, ABORT_SIGNAL);
+  await instance.setup({});
+  const window = await instance.newWindow({ pageId: 1, scripts: [], url: 'https://example.test/a' });
+  const disconnectHandler = browser.on.mock.calls.find(([event]) => event === 'disconnected')![1] as () => void;
+  disconnectHandler();
+
+  expect(window.crashed?.aborted).toBe(true);
+});
+
+it('aborts the window crashed signal when the page crashes', async () => {
+  const page = makePage();
+  const context = makeContext();
+  context.newPage.mockResolvedValue(page);
+  const browser = makeBrowser(context);
+  const chromium = { launch: vi.fn().mockResolvedValue(browser) };
+  npmImportSpy.mockResolvedValue({ chromium });
+
+  const instance = await factory(NO_CONFIGURATION, ABORT_SIGNAL);
+  await instance.setup({});
+  const window = await instance.newWindow({ pageId: 1, scripts: [], url: 'https://example.test/a' });
+  const crashHandler = page.on.mock.calls.find(([event]) => event === 'crash')![1] as () => void;
+  crashHandler();
+
+  expect(window.crashed?.aborted).toBe(true);
+});
+
+it('does not abort a sibling window crashed signal when one page crashes', async () => {
+  const pageA = makePage();
+  const pageB = makePage();
+  const context = makeContext();
+  context.newPage.mockResolvedValueOnce(pageA).mockResolvedValueOnce(pageB);
+  const browser = makeBrowser(context);
+  const chromium = { launch: vi.fn().mockResolvedValue(browser) };
+  npmImportSpy.mockResolvedValue({ chromium });
+
+  const instance = await factory(NO_CONFIGURATION, ABORT_SIGNAL);
+  await instance.setup({});
+  await instance.newWindow({ pageId: 1, scripts: [], url: 'https://example.test/a' });
+  const windowB = await instance.newWindow({ pageId: 2, scripts: [], url: 'https://example.test/b' });
+  const pageACrashHandler = pageA.on.mock.calls.find(([event]) => event === 'crash')![1] as () => void;
+  pageACrashHandler();
+
+  expect(windowB.crashed?.aborted).toBe(false);
 });

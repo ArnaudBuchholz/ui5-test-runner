@@ -14,6 +14,8 @@ try {
       'junit-xml-report': junitXmlReport,
       failed,
       summary,
+      flaky,
+      'retry-attempts': retryAttempts,
       htmlReport
     },
     positionals
@@ -41,6 +43,14 @@ try {
         default: false
       },
       summary: {
+        type: 'string',
+        default: ''
+      },
+      flaky: {
+        type: 'string',
+        default: ''
+      },
+      'retry-attempts': {
         type: 'string',
         default: ''
       },
@@ -77,6 +87,20 @@ try {
     assert.strictEqual(passed, expectedPassed, 'Number of tests passed');
     assert.strictEqual(failed, expectedFailed, 'Number of tests failed');
     assert.strictEqual(tests, expectedTotal, 'Total number of tests');
+  }
+
+  if (flaky) {
+    assert.strictEqual(report.results.summary.flaky, parseInt(flaky), 'Number of flaky tests');
+  }
+
+  if (retryAttempts) {
+    const flakyTest = report.results.tests.find((test) => test.flaky);
+    assert.ok(flakyTest, 'A flaky test is present');
+    assert.strictEqual(
+      (flakyTest.retryAttempts ?? []).length,
+      parseInt(retryAttempts),
+      'Number of retry attempts recorded on the flaky test'
+    );
   }
 
   if (coverage) {

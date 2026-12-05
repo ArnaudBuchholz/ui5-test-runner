@@ -20,7 +20,10 @@ export const initBrowserConfig = (configuration: Configuration): void => {
   _browserConfigScript = `(function(){window['${UI5_TEST_RUNNER}']=window['${UI5_TEST_RUNNER}']||{};window['${UI5_TEST_RUNNER}'].config=${JSON.stringify(payload, serializeRegExps)};})();`;
 };
 
-export const getBrowserConfigScript = (pageId: number): string => {
+export const getBrowserConfigScript = (pageId: number, retryAttempt: number): string => {
   assert(_browserConfigScript !== undefined, 'browserConfig not initialized');
-  return _browserConfigScript + `(function(){window['${UI5_TEST_RUNNER}'].config.pageId=${pageId};})();`;
+  return (
+    _browserConfigScript +
+    `(function(){window['${UI5_TEST_RUNNER}'].config.pageId=${pageId};window['${UI5_TEST_RUNNER}'].config.retryAttempt=${retryAttempt};})();`
+  );
 };

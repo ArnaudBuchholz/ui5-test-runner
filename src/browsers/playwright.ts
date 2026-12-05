@@ -21,6 +21,7 @@ export const factory = async (configuration: Configuration, signal: AbortSignal)
   let isFirstWindow = true;
   let isolation: BrowserSettings['isolation'];
   let contextOptions: ReturnType<typeof buildContextOptions>;
+  const disconnectController = new AbortController();
 
   const buildContextOptions = (settings: BrowserSettings) => ({
     viewport: settings.viewport ?? null, // null = no fixed viewport (use window size)
@@ -58,6 +59,7 @@ export const factory = async (configuration: Configuration, signal: AbortSignal)
         throw error;
       }
     }
+    browser.on('disconnected', () => disconnectController.abort());
     if (isolation !== 'context') {
       context = await browser.newContext(contextOptions);
     }
@@ -77,6 +79,7 @@ export const factory = async (configuration: Configuration, signal: AbortSignal)
     async newWindow(settings) {
       let page;
       let windowContext: BrowserContext | undefined;
+      const windowCrashController = new AbortController();
       if (isolation === 'context') {
         windowContext = await browser?.newContext(contextOptions);
         page = await windowContext?.newPage();
@@ -96,6 +99,7 @@ export const factory = async (configuration: Configuration, signal: AbortSignal)
         .on('console', (message) => {
           handleConsoleMessage(message.type(), message.text(), pageId);
         })
+        .on('crash', () => windowCrashController.abort())
         .on('response', (response) => {
           const request = response.request();
           handleNetworkResponse(
@@ -109,6 +113,7 @@ export const factory = async (configuration: Configuration, signal: AbortSignal)
         });
       await page.goto(settings.url, { waitUntil: 'domcontentloaded' });
       return {
+        crashed: AbortSignal.any([disconnectController.signal, windowCrashController.signal]),
         async eval(script: string) {
           return await page?.evaluate(script);
         },

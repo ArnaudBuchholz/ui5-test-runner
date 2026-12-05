@@ -29,5 +29,9 @@ export const FILTER_ON_STATUS = [
   {
     label: 'Other',
     key: 'other'
+  },
+  {
+    label: 'Flaky',
+    key: 'flaky'
   }
 ] as const;

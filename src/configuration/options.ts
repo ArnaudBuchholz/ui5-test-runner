@@ -473,6 +473,14 @@ export const options = [
     default: 'report'
   },
   {
+    name: 'retry',
+    type: 'integer',
+    typeModifiers: new Set(['positive'] as const),
+    batchForwarded: true,
+    description: 're-run a page that fails for any reason up to N times, reporting it flaky if a later attempt passes',
+    default: 0
+  },
+  {
     name: 'screenshot',
     type: 'boolean',
     browserExposed: true,
@@ -590,6 +598,7 @@ export const defaults = {
   outputInterval: 30_000,
   parallel: 2,
   reportDir: 'report',
+  retry: 0,
   screenshotOnFailure: true,
   screenshotTimeout: 5000,
   seleniumApiTimeout: 10_000,

@@ -177,6 +177,62 @@ describe('setupBrowser', () => {
   });
 });
 
+describe('ensureBrowserAfterCrash', () => {
+  it('shuts down the crashed browser and rebuilds it', async () => {
+    const first = makeBrowser();
+    const second = makeBrowser();
+    vi.mocked(BrowserFactory.build).mockResolvedValueOnce(first).mockResolvedValueOnce(second);
+    const { setupBrowser, ensureBrowserAfterCrash, getBrowser, getBrowserGeneration } = await import('./browser.js');
+    await setupBrowser(makeConfig());
+    await ensureBrowserAfterCrash(makeConfig(), getBrowserGeneration());
+    expect(first.shutdown).toHaveBeenCalledOnce();
+    expect(BrowserFactory.build).toHaveBeenCalledTimes(2);
+    expect(getBrowser()).toBe(second);
+  });
+
+  it('relaunches only once when several crashed pages request it concurrently', async () => {
+    const first = makeBrowser();
+    const second = makeBrowser();
+    vi.mocked(BrowserFactory.build).mockResolvedValueOnce(first).mockResolvedValueOnce(second);
+    const { setupBrowser, ensureBrowserAfterCrash, getBrowserGeneration } = await import('./browser.js');
+    await setupBrowser(makeConfig());
+    const generation = getBrowserGeneration();
+    await Promise.all([
+      ensureBrowserAfterCrash(makeConfig(), generation),
+      ensureBrowserAfterCrash(makeConfig(), generation)
+    ]);
+    expect(first.shutdown).toHaveBeenCalledOnce();
+    expect(BrowserFactory.build).toHaveBeenCalledTimes(2);
+  });
+
+  it('logs a warning when relaunching', async () => {
+    vi.mocked(BrowserFactory.build).mockResolvedValueOnce(makeBrowser()).mockResolvedValueOnce(makeBrowser());
+    const { setupBrowser, ensureBrowserAfterCrash, getBrowserGeneration } = await import('./browser.js');
+    await setupBrowser(makeConfig());
+    await ensureBrowserAfterCrash(makeConfig(), getBrowserGeneration());
+    expect(logger.warn).toHaveBeenCalledWith(expect.objectContaining({ message: 'browser crashed, relaunching' }));
+  });
+
+  it('does not relaunch a browser that was already relaunched by a sibling', async () => {
+    vi.mocked(BrowserFactory.build).mockResolvedValueOnce(makeBrowser()).mockResolvedValueOnce(makeBrowser());
+    const { setupBrowser, ensureBrowserAfterCrash, getBrowserGeneration } = await import('./browser.js');
+    await setupBrowser(makeConfig());
+    const staleGeneration = getBrowserGeneration();
+    await ensureBrowserAfterCrash(makeConfig(), staleGeneration); // first relaunch → generation advances
+    await ensureBrowserAfterCrash(makeConfig(), staleGeneration); // stale → must be skipped
+    expect(BrowserFactory.build).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not relaunch when debugKeepBrowserOpen is set', async () => {
+    const browser = makeBrowser();
+    vi.mocked(BrowserFactory.build).mockResolvedValue(browser);
+    const { setupBrowser, ensureBrowserAfterCrash, getBrowserGeneration } = await import('./browser.js');
+    await setupBrowser(makeConfig({ debugKeepBrowserOpen: true }));
+    await ensureBrowserAfterCrash(makeConfig({ debugKeepBrowserOpen: true }), getBrowserGeneration());
+    expect(BrowserFactory.build).toHaveBeenCalledOnce();
+  });
+});
+
 describe('getBrowser', () => {
   it('returns the browser stored after setupBrowser', async () => {
     const browser = makeBrowser();

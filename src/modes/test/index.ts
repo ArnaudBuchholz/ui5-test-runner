@@ -115,11 +115,12 @@ export const test = async (configuration: Configuration) => {
     }
     const { report } = getReportBuilder();
     await saveReport(configuration, report);
-    const { passed, failed, tests, duration } = report.results.summary;
+    const { passed, failed, tests, flaky, duration } = report.results.summary;
     const durationString = duration ? ` (${formatDuration(duration)})` : '';
+    const flakyString = flaky ? ` flaky=${flaky}` : '';
     logger.info({
       source: 'job',
-      message: `Tests completed: passed=${passed} failed=${failed} tests=${tests}${durationString}`
+      message: `Tests completed: passed=${passed} failed=${failed} tests=${tests}${flakyString}${durationString}`
     });
     if (failed) {
       Exit.code = -1;

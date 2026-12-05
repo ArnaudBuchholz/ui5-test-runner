@@ -6,6 +6,16 @@ import { buildSuites, findSuite, SUITE_SEPARATOR } from './suites.js';
 import { BREADCRUMBS } from './types.js';
 import type { Settings, State, Actions, TestAndBreadcrumbs, Suite } from './types.js';
 
+const hasStatus = (test: CTRFTest, status: string): boolean => {
+  if (status === 'flaky') {
+    return test.flaky === true;
+  }
+  if (status === 'other') {
+    return !['passed', 'failed'].includes(test.status);
+  }
+  return test.status === status;
+};
+
 export class ReportController extends AbstractUserInterfaceController<Settings, State, Actions> {
   constructor() {
     super();
@@ -50,11 +60,7 @@ export class ReportController extends AbstractUserInterfaceController<Settings, 
       tests = tests.filter((test) => test.suite?.join(SUITE_SEPARATOR)?.startsWith(filterOnSuiteUid));
     }
     if (filterOnStatus) {
-      tests = tests.filter(
-        filterOnStatus === 'other'
-          ? (test) => !['passed', 'failed'].includes(test.status)
-          : (test) => test.status === filterOnStatus
-      );
+      tests = tests.filter((test) => hasStatus(test, filterOnStatus));
     }
     if (search) {
       tests = tests.filter((test) => test.name.includes(search));

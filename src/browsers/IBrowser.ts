@@ -4,6 +4,7 @@ export interface IWindow {
   eval(script: string): Promise<unknown>;
   screenshot(path: string): Promise<void>;
   close(): Promise<void>;
+  readonly crashed?: AbortSignal;
 }
 
 export type BrowserIsolation = 'none' | 'context';

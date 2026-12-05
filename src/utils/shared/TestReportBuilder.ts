@@ -52,6 +52,11 @@ export class TestReportBuilder {
     }
   }
 
+  recordFlaky(count: number) {
+    const { summary } = this._report.results;
+    summary.flaky = (summary.flaky ?? 0) + count;
+  }
+
   finalize() {
     const { summary } = this._report.results;
     summary.stop = Date.now();

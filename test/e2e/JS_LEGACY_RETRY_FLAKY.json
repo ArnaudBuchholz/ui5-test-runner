@@ -1,0 +1,11 @@
+{
+  "batchId": "JS_LEGACY_RETRY_FLAKY",
+  "batchLabel": "Legacy JS Sample retry recovers a flaky page",
+  "cwd": "../sample.js",
+  "url": ["http://localhost:0/test/retry.qunit.html"],
+  "driver": "puppeteer",
+  "retry": 1,
+  "parallel": 1,
+  "end": "RUNNER_EXIT_CODE={{exitCode}} NODE_OPTIONS= node ../e2e/check.mjs {{reportDir}} --summary 3,0,3 --flaky 1 --retry-attempts 1",
+  "endOverrideExitCode": true
+}
