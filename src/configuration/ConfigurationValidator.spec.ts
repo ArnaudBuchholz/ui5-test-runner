@@ -532,6 +532,35 @@ describe('merge (config file loading)', () => {
     });
   });
 
+  describe('default discovery (no config option provided)', () => {
+    const PASS_THROUGH: OptionValidator<OptionType> = (option, value) => value as never;
+    const DEFAULT_CONFIG_PATH = `${MOCK_CWD}/ui5-test-runner.json` as const;
+
+    beforeEach(() => {
+      vi.mocked(validators['fs-entry']).mockImplementation(fsEntry);
+      vi.mocked(FileSystem.access).mockResolvedValue(undefined);
+      vi.mocked(FileSystem.stat).mockImplementation((path) => {
+        const isFile = path === DEFAULT_CONFIG_PATH;
+        return Promise.resolve({ isDirectory: () => !isFile, isFile: () => isFile } as Awaited<
+          ReturnType<typeof FileSystem.stat>
+        >);
+      });
+    });
+
+    afterEach(() => {
+      // @ts-expect-error -- Not able to type it properly
+      vi.mocked(validators['fs-entry']).mockImplementation(PASS_THROUGH);
+      vi.mocked(FileSystem.access).mockReset();
+      vi.mocked(FileSystem.stat).mockReset();
+    });
+
+    it('loads the default ui5-test-runner.json found in the current working directory', async () => {
+      vi.mocked(FileSystem.readFile).mockResolvedValue(JSON.stringify({ pageTimeout: 99_000 }));
+      const result = await ConfigurationValidator.validate({});
+      expect(result.pageTimeout).toStrictEqual(99_000);
+    });
+  });
+
   describe('recursive merging', () => {
     it('propagates keys from a nested config file to the top level', async () => {
       const NESTED_CONFIG_PATH = '/project/nested/ui5-test-runner.json' as const;

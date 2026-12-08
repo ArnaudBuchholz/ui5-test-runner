@@ -205,6 +205,11 @@ export const ConfigurationValidator = {
     if (!Object.hasOwn(withDefaults, 'sources')) {
       Object.assign(withDefaults, { sources: {} });
     }
+    if (depth === 0 && !Object.hasOwn(withDefaults, 'config')) {
+      const configOption = options.find((option) => option.name === 'config');
+      assert(configOption !== undefined);
+      Object.assign(withDefaults, { config: await validateValue(configOption, withDefaults) });
+    }
     const merged = await this.merge(withDefaults, explicitKeys, depth);
     if (depth === 0) {
       await finalizeConfiguration(merged);
