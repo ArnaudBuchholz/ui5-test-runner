@@ -1,0 +1,8 @@
+{
+  "batchId": "CONFIG_DISCOVERY",
+  "batchLabel": "Default config discovery",
+  "dumpConfig": true,
+  "pageTimeout": 12345,
+  "end": "NODE_OPTIONS= node check-config.mjs {{reportDir}}/dump-config.json 12345",
+  "endOverrideExitCode": true
+}
