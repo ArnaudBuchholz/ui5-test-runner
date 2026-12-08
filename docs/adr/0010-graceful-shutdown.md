@@ -5,19 +5,19 @@ Accepted
 
 ## Context
 
-`ui5-test-runner` coordinates multiple long-lived resources — an HTTP server (Worker thread), one or more browser windows, spawned child processes (`start` command, batch children), and two logger worker threads. When the process receives SIGINT or encounters a fatal error, all of these resources must be released in the right order and without races.
+`ui5-test-runner` coordinates multiple long-lived resources — an HTTP server (Worker thread), one or more browser windows, spawned child processes (`start` command, batch children), and two logger worker threads. When the process is interrupted by a signal or encounters a fatal error, all of these resources must be released in the right order and without races. Child processes are spawned detached (own process group) so they can be group-killed; this makes orderly shutdown the *only* thing that stops them — a process that dies without running `shutdown()` orphans its servers (observed as `EADDRINUSE` on the next run).
 
 Several constraints shaped the design:
 
 1. **Order matters**: the HTTP server must stay alive while browser pages are still loading resources from it; pages must close before the browser is released; logger must stop last so shutdown events themselves are captured.
 2. **Resources are created at different times**: a page task registered three seconds into a run must participate in shutdown just like a resource registered at startup.
-3. **Shutdown can be triggered from multiple places**: SIGINT, an unhandled rejection in `cli.ts`, or a fatal assertion — all must converge on the same cleanup path without double-free races.
+3. **Shutdown can be triggered from multiple places**: a termination signal (SIGINT/SIGTERM/SIGHUP), an unhandled rejection in `cli.ts`, or a fatal assertion — all must converge on the same cleanup path without double-free races.
 4. **Post-shutdown registrations must fail fast**: if a new page task tries to register after shutdown has started, silently succeeding would leave a dangling resource. It must throw immediately so the caller's error handler can deal with it.
 5. **`using` / `Symbol.dispose`**: TypeScript 5.2+ TC39 explicit resource management allows scoped cleanup without manual `try/finally`. The registry must produce disposable handles.
 
 ## Decision
 
-A single static class `Exit` (`src/platform/Exit.ts`) owns the task registry and the SIGINT handler. It is the only path to orderly shutdown.
+A single static class `Exit` (`src/platform/Exit.ts`) owns the task registry and the termination-signal handlers. It is the only path to orderly shutdown.
 
 ### Task registry — LIFO order
 
@@ -31,7 +31,7 @@ Every resource that needs cleanup calls `registerAsyncTask` when it is created. 
 `shutdown()` drains `_asyncTasks` from the end (LIFO):
 
 ```
-  SIGINT / fatal error
+  SIGINT/SIGTERM/SIGHUP / fatal error
         │
         ▼
   Exit.shutdown()
@@ -68,16 +68,26 @@ static registerAsyncTask(task: IAsyncTask): IRegisteredAsyncTask {
 
 `ExitShutdownError` is a named subclass of `Error`. Callers that cannot handle it (e.g. a new page task starting just as shutdown begins) propagate it up; `parallelize()` catches it via its stop mechanism. `logger.error` automatically downgrades records whose `error` is an `ExitShutdownError` to `debug` level, preventing spurious error noise in the terminal during a clean CTRL+C.
 
-### SIGINT handler
+### Termination-signal handlers
 
 ```typescript
 /* v8 ignore else -- @preserve */
 if (Thread.isMainThread) {
-  process.on('SIGINT', () => Exit.sigInt());
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
+    process.on(signal, Exit.handleSignal.bind(Exit, signal));
+  }
 }
 ```
 
-`sigInt()` sets `_logLevel` to `'info'` (so shutdown progress is visible on the terminal, not just in traces) then calls `shutdown()`. The handler is registered only on the main thread — worker threads do not call `Exit.shutdown()`.
+Every *catchable* termination signal converges on `shutdown()`, so spawned child processes are stopped rather than orphaned:
+
+- **SIGINT** — Ctrl-C from an interactive terminal
+- **SIGTERM** — `kill <pid>`, CI job cancellation, `docker stop`, `timeout`
+- **SIGHUP** — controlling terminal / SSH session closes
+
+`requestShutdown()` sets `_logLevel` to `'info'` (so shutdown progress is visible on the terminal, not just in traces) then calls `shutdown()`. `handleSignal(signal)` logs which signal was received and delegates to `requestShutdown()`; it is the handler registered for the OS signals. `requestShutdown()` is also called directly by the logger's raw-mode Ctrl-C detection (`logger.ts`), where the terminal consumes the keypress itself and there is no OS signal to name. Handlers are registered only on the main thread — worker threads do not call `Exit.shutdown()`.
+
+**SIGKILL cannot be trapped** (nor can an OOM kill); those paths still orphan detached children. The only guard there is avoiding fixed ports or sweeping them before a run.
 
 ### Handle leak detection
 
@@ -90,7 +100,7 @@ After all tasks have stopped, `_checkForHandlesLeak()` inspects `process._getAct
 ## Consequences
 
 ### Positive
-- ✅ **Single shutdown path**: SIGINT, unhandled rejection, and explicit `shutdown()` calls all converge on the same code — no parallel teardown races
+- ✅ **Single shutdown path**: termination signals (SIGINT/SIGTERM/SIGHUP), unhandled rejection, and explicit `shutdown()` calls all converge on the same code — no parallel teardown races
 - ✅ **Order guaranteed by construction**: LIFO registration eliminates the need for an explicit dependency graph
 - ✅ **`using`-compatible**: `IRegisteredAsyncTask` implements `Symbol.dispose`, so scoped resources unregister themselves automatically without a `try/finally`
 - ✅ **Post-shutdown safety**: `ExitShutdownError` surfaces races at the point of registration rather than silently leaking resources

@@ -173,13 +173,26 @@ export class Exit {
     await logger?.stop();
   }
 
-  static sigInt(this: typeof Exit) {
+  static requestShutdown(this: typeof Exit) {
     Exit._logLevel = 'info';
     void this.shutdown();
+  }
+
+  static handleSignal(this: typeof Exit, signal: NodeJS.Signals) {
+    logger?.info({ source: 'exit', message: `received ${signal}, shutting down...` });
+    this.requestShutdown();
   }
 }
 
 /* v8 ignore else -- @preserve */
 if (Thread.isMainThread) {
-  process.on('SIGINT', () => Exit.sigInt());
+  // Trap every catchable termination signal so spawned child processes (start command, batch
+  // children, servers) are stopped through Exit.shutdown() instead of being orphaned:
+  //   SIGINT  — Ctrl-C from an interactive terminal
+  //   SIGTERM — `kill <pid>`, CI job cancellation, `docker stop`, `timeout`
+  //   SIGHUP  — controlling terminal / SSH session closes
+  // SIGKILL (and OOM) cannot be trapped; those paths can still orphan children.
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
+    process.on(signal, Exit.handleSignal.bind(Exit, signal));
+  }
 }

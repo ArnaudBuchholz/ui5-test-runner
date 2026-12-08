@@ -133,7 +133,7 @@ export const logger = {
         }
 
         logger.warn({ source: 'job', message: 'user requested interruption' });
-        Exit.sigInt();
+        Exit.requestShutdown();
       });
       Terminal.onResize(terminalResized);
     }

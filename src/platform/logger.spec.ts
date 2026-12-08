@@ -203,7 +203,7 @@ describe('Main thread', () => {
       expect(Terminal.setRawMode).toHaveBeenCalled();
     });
 
-    it('detects CTRL+C and triggers Exit.sigInt', async () => {
+    it('detects CTRL+C and triggers Exit.requestShutdown', async () => {
       const { logger } = await vi.importActual<{ logger: typeof LoggerType }>('./logger.js');
       const channel = Thread.createBroadcastChannel('logger');
       const starting = logger.start({ cwd } as Configuration);
@@ -212,7 +212,7 @@ describe('Main thread', () => {
       const buffer = Buffer.from([3]);
       expect.assert(typeof __lastTerminalRawModeCallback === 'function');
       __lastTerminalRawModeCallback(buffer);
-      expect(Exit.sigInt).toHaveBeenCalled();
+      expect(Exit.requestShutdown).toHaveBeenCalled();
     });
 
     it('ignores other input', async () => {
@@ -224,7 +224,7 @@ describe('Main thread', () => {
       const buffer = Buffer.from([4]);
       expect.assert(typeof __lastTerminalRawModeCallback === 'function');
       __lastTerminalRawModeCallback(buffer);
-      expect(Exit.sigInt).not.toHaveBeenCalled();
+      expect(Exit.requestShutdown).not.toHaveBeenCalled();
     });
 
     it('ignores other input (2)', async () => {
@@ -236,7 +236,7 @@ describe('Main thread', () => {
       const buffer = Buffer.from([3, 4]);
       expect.assert(typeof __lastTerminalRawModeCallback === 'function');
       __lastTerminalRawModeCallback(buffer);
-      expect(Exit.sigInt).not.toHaveBeenCalled();
+      expect(Exit.requestShutdown).not.toHaveBeenCalled();
     });
 
     it('does not use raw mode (ci)', async () => {

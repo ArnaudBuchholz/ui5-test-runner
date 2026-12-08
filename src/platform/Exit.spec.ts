@@ -148,15 +148,36 @@ describe('shutdown', () => {
     });
   });
 
-  describe('sigInt handler', () => {
+  describe('requestShutdown', () => {
     it('calls shutdown', () => {
-      Exit.sigInt();
+      Exit.requestShutdown();
       expect(Exit.shutdown).toHaveBeenCalled();
     });
 
     it('is wired to SIGINT', () => {
       process.emit('SIGINT');
       expect(Exit.shutdown).toHaveBeenCalled();
+    });
+  });
+
+  describe('termination signals', () => {
+    it('handleSignal triggers shutdown', () => {
+      Exit.handleSignal('SIGTERM');
+      expect(Exit.shutdown).toHaveBeenCalled();
+    });
+
+    it('handleSignal logs the received signal', () => {
+      Exit.handleSignal('SIGTERM');
+      expect(logger.info).toHaveBeenCalledWith({
+        source: 'exit',
+        message: 'received SIGTERM, shutting down...'
+      });
+    });
+
+    it('is wired to SIGINT, SIGTERM and SIGHUP', () => {
+      for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
+        expect(process.listenerCount(signal)).toBeGreaterThan(0);
+      }
     });
   });
 });
