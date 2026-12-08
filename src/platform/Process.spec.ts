@@ -1,4 +1,4 @@
-import { it, expect, vi, beforeEach, describe } from 'vitest';
+import { it, expect, vi, beforeEach, afterEach, describe } from 'vitest';
 import type { ChildProcess } from 'node:child_process';
 import { spawn } from 'node:child_process';
 import type { Process as ProcessType } from './Process.js';
@@ -407,6 +407,30 @@ describe('kill', () => {
         expect.objectContaining({ source: 'process', message: expect.stringContaining('group kill failed') as string })
       );
       expect(logger.debug).not.toHaveBeenCalledWith(expect.objectContaining({ message: 'unable to kill' }));
+    });
+
+    describe('SIGKILL escalation', () => {
+      beforeEach(() => {
+        vi.useFakeTimers();
+      });
+
+      afterEach(() => {
+        vi.useRealTimers();
+      });
+
+      it('escalates to SIGKILL when the process does not exit within the grace period', async () => {
+        await childProcess.kill();
+        expect(process.kill).not.toHaveBeenCalledWith(-childProcess.pid, 'SIGKILL');
+        vi.advanceTimersByTime(60_000);
+        expect(process.kill).toHaveBeenCalledWith(-childProcess.pid, 'SIGKILL');
+      });
+
+      it('does not escalate to SIGKILL when the process exits within the grace period', async () => {
+        await childProcess.kill();
+        mockChildProcess!.emit('close', 0);
+        vi.advanceTimersByTime(60_000);
+        expect(process.kill).not.toHaveBeenCalledWith(-childProcess.pid, 'SIGKILL');
+      });
     });
   });
 });

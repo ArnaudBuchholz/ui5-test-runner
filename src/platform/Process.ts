@@ -6,6 +6,11 @@ import { logger } from './logger.js';
 import { Exit } from './Exit.js';
 import type { IRegisteredAsyncTask } from './Exit.js';
 
+// A child may trap SIGTERM and run a graceful shutdown (see ADR-0010). If that shutdown stalls, the
+// process never exits and `closed` never resolves. After SIGTERM, escalate to SIGKILL (which cannot
+// be trapped) once this grace period elapses, guaranteeing termination.
+const SIGKILL_GRACE_MS = 5000;
+
 export type SpawnOptionsExtended = SpawnOptions & {
   onMessage?: (data: unknown) => void;
   forceRender?: true;
@@ -120,6 +125,7 @@ export class Process implements IProcess {
 
   private _childProcess: ChildProcess;
   private _asyncTask: IRegisteredAsyncTask;
+  private _forceKillTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(childProcess: ChildProcess, asyncTask: IRegisteredAsyncTask, options: SpawnOptionsExtended) {
     this._childProcess = childProcess;
@@ -155,6 +161,7 @@ export class Process implements IProcess {
       })
       .on('close', (code) => {
         this._code = code ?? 0;
+        clearTimeout(this._forceKillTimer);
         const logLevel = this._code === 0 ? 'debug' : 'warn';
         logger[logLevel]({
           source: 'process',
@@ -207,6 +214,9 @@ export class Process implements IProcess {
             // already dead
           }
         }
+        if (this._code === undefined) {
+          this._scheduleForceKill();
+        }
       }
       logger.debug({
         source: 'process',
@@ -221,6 +231,28 @@ export class Process implements IProcess {
         error
       });
     }
+  }
+
+  private _scheduleForceKill(): void {
+    this._forceKillTimer = setTimeout(() => {
+      if (this._code !== undefined) {
+        return; // already exited; never signal a possibly-reused pid
+      }
+      logger.warn({
+        source: 'process',
+        processId: this.pid,
+        message: `process did not exit ${SIGKILL_GRACE_MS}ms after SIGTERM; sending SIGKILL`
+      });
+      try {
+        process.kill(-this.pid, 'SIGKILL');
+      } catch {
+        try {
+          process.kill(this.pid, 'SIGKILL');
+        } catch {
+          // already dead
+        }
+      }
+    }, SIGKILL_GRACE_MS);
   }
 
   static readonly sleep = (ms: number): Promise<void> => setTimeoutPromise(ms);
