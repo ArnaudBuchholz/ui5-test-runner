@@ -247,10 +247,16 @@ export const sensitiveKeys = new Set([`);
     `export const derivations: Array<(configuration: Configuration) => void> = [`
   ];
   for (const { when, set } of implications) {
+    // Each `set` value is a punyexpr expression evaluated against the configuration at
+    // derivation time, so a literal like `true` and a reference like `url[0]` are written alike.
+    const entries = Object.entries(set).map(
+      ([key, expression]) =>
+        `${JSON.stringify(key)}: punyexpr(${JSON.stringify(String(expression))})(configuration) as unknown`
+    );
     derivationsOutput.push(
       ` (configuration) => {`,
       `  if (punyexpr(${JSON.stringify(when)})(configuration)) {`,
-      `   Object.assign(configuration, ${JSON.stringify(set)});`,
+      `   Object.assign(configuration, { ${entries.join(', ')} });`,
       `  }`,
       ` },`
     );

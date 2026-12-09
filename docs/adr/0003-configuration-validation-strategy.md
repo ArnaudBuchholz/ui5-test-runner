@@ -37,6 +37,7 @@ Each option file (e.g. `docs/options/parallel.md`) declares:
 | `batchForwarded` | optional | `yes` — forward this option when running in batch mode |
 | `multiple` | optional | `yes` — allow the option to be specified more than once on the CLI |
 | `validation` | optional | List of cross-field validation rules compiled to `src/configuration/validations.ts`; each rule has `message` and `conditions` |
+| `implies` | optional | List of implied-option rules compiled to `src/configuration/derivations.ts`; each rule has a `when` punyexpr condition that guards a `set` map. Every `set` value is itself a punyexpr expression evaluated against the configuration at derivation time, so a literal (`true`) and a reference to another option (`url[0]`) are written the same way |
 
 Option types are themselves documented under `docs/options/types/` (e.g. `integer.md`, `browser.md`). The available types are discovered at build time by listing `src/configuration/validators/`.
 
@@ -49,7 +50,7 @@ Running `make options` (or `npm run build:options`) executes `build/options.mjs`
 3. Emits `src/configuration/options.ts` — the `options` array and `defaults` object consumed by `CommandLine.ts`
 4. Emits `src/agent/Configuration.ts` — the `Configuration` type for `browserExposed` options used inside the browser agent
 5. Emits `src/configuration/validations.ts` — cross-field validation functions compiled from the `validation` frontmatter field
-6. Emits `src/configuration/derivations.ts` — functions that implicitly set other options, compiled from `when`/`set` frontmatter (e.g. `--llm` implies `ci` and `noBanner`)
+6. Emits `src/configuration/derivations.ts` — functions that implicitly set other options, compiled from the `implies` frontmatter. Each rule's `when` punyexpr guards a `set` map whose values are themselves punyexpr expressions evaluated against the configuration at derivation time (e.g. `--llm` implies `ci: true` and `noBanner: true`; `startWaitUrl` defaults to the first `--url` via `url[0]` when `--start` is set and `--start-wait-url` is omitted)
 
 **Adding or modifying an option therefore means editing (or creating) a file in `docs/options/`, then re-running `make options`.** The `add-option` skill encodes this workflow.
 

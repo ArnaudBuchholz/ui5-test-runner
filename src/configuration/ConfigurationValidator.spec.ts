@@ -663,3 +663,42 @@ describe('llm implies ci and noBanner (example of derivations)', () => {
     expect(configuration.llm).toBeUndefined();
   });
 });
+
+describe('startWaitUrl defaults to the first url when start is set (v5 behavior)', () => {
+  it('derives startWaitUrl from url[0] when start is set and startWaitUrl is omitted', async () => {
+    const configuration = await ConfigurationValidator.validate({
+      start: 'ui5 serve',
+      url: ['http://localhost:8080/test/testsuite.qunit.html']
+    });
+    expect(configuration.startWaitUrl).toStrictEqual('http://localhost:8080/test/testsuite.qunit.html');
+  });
+
+  it('uses only the first url when several are given', async () => {
+    const configuration = await ConfigurationValidator.validate({
+      start: 'ui5 serve',
+      url: ['http://localhost:8080/a.html', 'http://localhost:8080/b.html']
+    });
+    expect(configuration.startWaitUrl).toStrictEqual('http://localhost:8080/a.html');
+  });
+
+  it('preserves an explicit startWaitUrl', async () => {
+    const configuration = await ConfigurationValidator.validate({
+      start: 'ui5 serve',
+      url: ['http://localhost:8080/a.html'],
+      startWaitUrl: 'http://localhost:8080/health'
+    });
+    expect(configuration.startWaitUrl).toStrictEqual('http://localhost:8080/health');
+  });
+
+  it('does not derive startWaitUrl when start is set but no url is given', async () => {
+    const configuration = await ConfigurationValidator.validate({ start: 'ui5 serve' });
+    expect(configuration.startWaitUrl).toBeUndefined();
+  });
+
+  it('does not derive startWaitUrl when start is not set', async () => {
+    const configuration = await ConfigurationValidator.validate({
+      url: ['http://localhost:8080/a.html']
+    });
+    expect(configuration.startWaitUrl).toBeUndefined();
+  });
+});
