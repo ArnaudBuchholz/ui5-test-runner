@@ -158,6 +158,51 @@ describe('shutdown', () => {
       process.emit('SIGINT');
       expect(Exit.shutdown).toHaveBeenCalled();
     });
+
+    describe('force exit on stalled shutdown', () => {
+      beforeEach(() => {
+        Object.assign(Exit, { _enteringShutdown: false, _forceExitTimer: undefined });
+      });
+
+      it('forces process.exit when graceful shutdown overruns the grace period', () => {
+        vi.useFakeTimers();
+        const exit = vi.spyOn(process, 'exit').mockImplementation(() => undefined as never);
+        const registered = Exit.registerAsyncTask({ name: 'hangs', stop: () => new Promise<void>(() => {}) });
+        Exit.requestShutdown();
+        expect(exit).not.toHaveBeenCalled();
+        vi.advanceTimersByTime(60_000);
+        expect(exit).toHaveBeenCalled();
+        Object.assign(Exit, { _enteringShutdown: false });
+        registered[Symbol.dispose]();
+        exit.mockRestore();
+        vi.useRealTimers();
+      });
+
+      it('does not force exit when graceful shutdown completes within the grace period', async () => {
+        vi.useFakeTimers();
+        const exit = vi.spyOn(process, 'exit').mockImplementation(() => undefined as never);
+        Exit.registerAsyncTask({ name: 'fast', stop: vi.fn() });
+        Exit.requestShutdown();
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(exit).not.toHaveBeenCalled();
+        exit.mockRestore();
+        vi.useRealTimers();
+      });
+
+      it('keeps the deadline armed when a second request arrives while shutdown is stalled', () => {
+        vi.useFakeTimers();
+        const exit = vi.spyOn(process, 'exit').mockImplementation(() => undefined as never);
+        const registered = Exit.registerAsyncTask({ name: 'hangs', stop: () => new Promise<void>(() => {}) });
+        Exit.requestShutdown();
+        Exit.requestShutdown();
+        vi.advanceTimersByTime(60_000);
+        expect(exit).toHaveBeenCalledTimes(1);
+        Object.assign(Exit, { _enteringShutdown: false });
+        registered[Symbol.dispose]();
+        exit.mockRestore();
+        vi.useRealTimers();
+      });
+    });
   });
 
   describe('termination signals', () => {

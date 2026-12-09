@@ -89,6 +89,17 @@ Every *catchable* termination signal converges on `shutdown()`, so spawned child
 
 **SIGKILL cannot be trapped** (nor can an OOM kill); those paths still orphan detached children. The only guard there is avoiding fixed ports or sweeping them before a run.
 
+### Shutdown deadline (backstop)
+
+Trapping SIGTERM turned "die immediately" into "run `shutdown()`", which can stall — a `stop()` has no per-task timeout, so a child that traps SIGTERM and stalls its own shutdown, or any other stuck task, blocks `shutdown()` forever. Two cooperating bounds restore guaranteed termination:
+
+- **Child reaping** — `Process.kill` (`SIGKILL_GRACE_MS`, 5s): a spawned child that ignores SIGTERM is escalated to SIGKILL, which cannot be trapped, so its `closed` eventually resolves.
+- **Whole-shutdown backstop** — `Exit.requestShutdown` (`SHUTDOWN_GRACE_MS`, 10s): an externally requested shutdown (signal, Ctrl-C) arms an `unref`'d timer that force-exits the process if the graceful shutdown overruns. This covers stalls that are not killable children (a hung server close, `logger.stop()`, a non-process task), and signals sent to the top-level process directly (CI cancellation, `docker stop`) where no parent is running the child escalation.
+
+The backstop is a cap, not a guarantee that every task stops first: because tasks are drained sequentially to preserve LIFO order, several simultaneously-stuck tasks can exceed the cap and be force-exited, leaving stragglers for the OS/container to reap. `SHUTDOWN_GRACE_MS` must stay greater than `SIGKILL_GRACE_MS` so the common single-stuck-child case reaps cleanly; the ordering is enforced by `src/platform/shutdownGrace.spec.ts`.
+
+**Parallelising the drain to bound the total time was considered and rejected.** It would tear resources down out of order and reintroduce the teardown races this ADR exists to prevent — a page still fetching from a server killed concurrently, a browser released while its pages are open — and would require the explicit dependency graph LIFO was chosen to avoid.
+
 ### Handle leak detection
 
 After all tasks have stopped, `_checkForHandlesLeak()` inspects `process._getActiveHandles()` and logs any unexpected handles. Known-safe handles (stdio streams, one `MessagePort` for the logger `BroadcastChannel`, `TLSSocket`/`Socket` which are destroyed immediately) are demoted to `debug`. Anything else is logged at `warn` so it is visible after a run.
@@ -105,21 +116,23 @@ After all tasks have stopped, `_checkForHandlesLeak()` inspects `process._getAct
 - ✅ **`using`-compatible**: `IRegisteredAsyncTask` implements `Symbol.dispose`, so scoped resources unregister themselves automatically without a `try/finally`
 - ✅ **Post-shutdown safety**: `ExitShutdownError` surfaces races at the point of registration rather than silently leaking resources
 - ✅ **Leak visibility**: `_checkForHandlesLeak()` catches handles that would keep the process alive after shutdown without any explicit process.exit() call
+- ✅ **Guaranteed termination**: a stalled graceful shutdown is force-exited after `SHUTDOWN_GRACE_MS`, and a child that ignores SIGTERM is SIGKILLed after `SIGKILL_GRACE_MS` (see "Shutdown deadline")
 
 ### Negative/Trade-offs
 - ❌ **Static class**: `Exit` is a static singleton; it cannot be reset between test runs without explicit cleanup, so unit tests that exercise shutdown must restore state manually
 - ❌ **`process._getActiveHandles` is undocumented**: the leak detector degrades gracefully when it is absent, but it relies on a Node.js internal
-- ❌ **No timeout on individual tasks**: a `stop()` that hangs will block `shutdown()` indefinitely; there is no per-task timeout
+- ❌ **No per-task timeout**: an individual `stop()` still has no deadline; a stuck task is bounded only by the whole-shutdown backstop (and, for children, SIGKILL escalation), not reaped individually. Several stuck at once can be force-exited mid-drain, leaving stragglers for the OS/container
 
 ### Mitigation
 - Tests that exercise `Exit` reset `_asyncTasks` and `_enteringShutdown` in `afterEach`
 - `_checkForHandlesLeak` logs a `warn` and returns (rather than throwing) when `_getActiveHandles` is absent
-- The per-task timeout trade-off is accepted: resources are expected to be well-behaved, and a hung `stop()` is surfaced by the CI timeout rather than a silent hang
+- A stalled shutdown no longer hangs indefinitely: `SHUTDOWN_GRACE_MS` force-exits the process and `SIGKILL_GRACE_MS` force-kills stuck children (see "Shutdown deadline")
 
 ## Related Files & Modules
 
 - **`src/platform/Exit.ts`** — `Exit` class, `ExitShutdownError`, `IAsyncTask`, `IRegisteredAsyncTask`
-- **`src/platform/Process.ts`** — `Process.spawn()` auto-registers the child process with `Exit`
+- **`src/platform/Process.ts`** — `Process.spawn()` auto-registers the child process with `Exit`; `Process.kill()` escalates to SIGKILL after `SIGKILL_GRACE_MS`
+- **`src/platform/shutdownGrace.spec.ts`** — asserts `SHUTDOWN_GRACE_MS > SIGKILL_GRACE_MS`
 - **`src/modes/test/server.ts`** — HTTP server registers its shutdown task with `Exit` synchronously when `Server.start()` is called (before the worker's `ready` message resolves the port)
 - **`src/modes/test/pageTask.ts`** — each page task registers with `Exit`; catches `ExitShutdownError` via `parallelize`
 - **`src/modes/mcp/index.ts`** — MCP server registers with `Exit`

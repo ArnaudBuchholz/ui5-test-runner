@@ -6,10 +6,10 @@ import { logger } from './logger.js';
 import { Exit } from './Exit.js';
 import type { IRegisteredAsyncTask } from './Exit.js';
 
-// A child may trap SIGTERM and run a graceful shutdown (see ADR-0010). If that shutdown stalls, the
-// process never exits and `closed` never resolves. After SIGTERM, escalate to SIGKILL (which cannot
-// be trapped) once this grace period elapses, guaranteeing termination.
-const SIGKILL_GRACE_MS = 5000;
+// A child may trap SIGTERM for a graceful shutdown (ADR-0010); if that stalls, `closed` never
+// resolves. Escalate to SIGKILL (which can't be trapped) after this grace. Keep below Exit's
+// SHUTDOWN_GRACE_MS (checked by shutdownGrace.spec.ts) so this runs before the shutdown backstop.
+export const SIGKILL_GRACE_MS = 5000;
 
 export type SpawnOptionsExtended = SpawnOptions & {
   onMessage?: (data: unknown) => void;

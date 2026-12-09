@@ -24,6 +24,8 @@ export class ExitShutdownError extends Error {
   }
 }
 
+export const SHUTDOWN_GRACE_MS = 10_000;
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any, sonarjs/redundant-type-aliases -- No official documentation on handle type
 type Handle = any;
 
@@ -146,6 +148,7 @@ export class Exit {
 
   private static _enteringShutdown = false;
   private static _logLevel: 'debug' | 'info' = 'debug';
+  private static _forceExitTimer: ReturnType<typeof setTimeout> | undefined;
 
   static async shutdown() {
     assert(Thread.isMainThread, 'Exit.shutdown can be called only on main thread');
@@ -171,11 +174,34 @@ export class Exit {
     this._checkForHandlesLeak();
     logger?.[logLevel]({ source: 'exit', message: `Stopping logger...` });
     await logger?.stop();
+    this._disarmForceExit();
   }
 
   static requestShutdown(this: typeof Exit) {
-    Exit._logLevel = 'info';
+    this._logLevel = 'info';
+    this._armForceExit();
     void this.shutdown();
+  }
+
+  private static _armForceExit() {
+    if (this._forceExitTimer) {
+      return;
+    }
+    this._forceExitTimer = setTimeout(() => {
+      logger?.warn({
+        source: 'exit',
+        message: `graceful shutdown did not complete within ${SHUTDOWN_GRACE_MS}ms; forcing exit`
+      });
+      // a stalled task keeps the loop alive, so only a hard exit terminates it (exitCode would never drain)
+      // eslint-disable-next-line unicorn/no-process-exit -- forced termination after stalled shutdown
+      process.exit(this.code);
+    }, SHUTDOWN_GRACE_MS);
+    this._forceExitTimer.unref();
+  }
+
+  private static _disarmForceExit() {
+    clearTimeout(this._forceExitTimer);
+    this._forceExitTimer = undefined;
   }
 
   static handleSignal(this: typeof Exit, signal: NodeJS.Signals) {
