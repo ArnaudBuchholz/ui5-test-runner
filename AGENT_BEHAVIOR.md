@@ -82,6 +82,21 @@ failure modes.
 The test: for every defensive branch, you can name a concrete, reachable path that triggers it. If
 you can't, delete it.
 
+## 6. Comments Explain Why, Not What
+
+**Prefer self-explanatory code over comments. Comment only what the code cannot say.**
+
+- Make it explicit first: a clearer name or structure beats a comment that explains unclear code.
+- Don't restate what the code does. If the line already reads clearly, it needs no comment.
+- Write a comment only to capture a *why* the code cannot express: a non-obvious invariant or
+  constraint, a deliberate choice that looks like a mistake (a lint-disable, a `process.exit` in a
+  codebase that avoids it), or a cross-file coupling a reader would otherwise "fix" wrongly.
+- Keep such comments to one or two lines. Put design rationale, rejected alternatives and decisions
+  in an ADR (`docs/adr`), not inline.
+
+The test: if deleting the comment loses no information a reader cannot recover from the code itself,
+delete it.
+
 ---
 
-**These guidelines are working if:** fewer unnecessary changes in diffs, fewer rewrites due to overcomplication, clarifying questions come before implementation rather than after mistakes, and defensive branches each map to a reachable failure.
+**These guidelines are working if:** fewer unnecessary changes in diffs, fewer rewrites due to overcomplication, clarifying questions come before implementation rather than after mistakes, defensive branches each map to a reachable failure, and comments capture why rather than what.
