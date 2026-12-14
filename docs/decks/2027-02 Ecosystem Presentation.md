@@ -295,3 +295,103 @@ You'll leave with patterns you can apply to your own project on Monday.
 - **One source of truth, many outputs** — spec in markdown+frontmatter, generate the rest; a whole class of silent bugs becomes impossible by design.
 - **Contract tests as a spec the AI can't argue away** — one test file, four driver implementations.
 - **Test your docs when an LLM is the reader** — an LLM-as-judge harness with repeat-runs that tells a real documentation gap from noise.
+
+## Submission (ecosystem template)
+
+# Ecosystem: Building with AI without losing control
+
+## Abstract
+
+`ui5-test-runner` gets ~20,000 downloads a week and a hundred teams rely on it in
+CI. It *worked* but it was also *exhausting* to maintain. After years of adding
+features, the codebase had quietly become something no one wanted to touch.
+Traces you had to switch on and re-run just to get them.
+And the browser model was so heavy that teams told me Karma was faster for unit tests...
+and they were right.
+
+This talk is the honest story of rebuilding it (version 6, a full TypeScript
+rewrite) *with* an AI assistant, without handing over the wheel. AI saved real
+weeks on the boring, safe work — scaffolding, format converters, first-draft
+tests. It was also dangerously, *confidently* wrong on the parts that matter,
+shipping plausible, clean code full of subtle race conditions. The lesson:
+**AI doesn't need more freedom, it needs better constraints.**
+
+I'll show the constraints that worked, and that transfer to any project:
+- **One source of truth.** An option isn't code you edit — it's a markdown
+  document with frontmatter. From that single file you generate the CLI, the
+  validators, the human docs, *and* a knowledge base an AI can read. A whole
+  class of silent bugs becomes impossible by design.
+- **Contract tests the AI can't rewrite** — one test file, four driver
+  implementations.
+- **Architecture Decision Records** that stop the AI reinventing decisions and
+  give you something concrete to review against.
+- Then the flip side: when your documentation's reader is a *machine*, how do
+  you test that it actually works? An LLM-as-judge harness with repeat-runs that
+  separates a real documentation gap from noise.
+
+You don't need to use UI5 or this tool to benefit. You leave with patterns you
+can apply to your own project on Monday — and a reframe of what a developer's job
+becomes when AI writes the code: you write the specs, the tests, the decisions,
+and the criteria that keep it honest.
+
+## Speaker
+
+I'm Arnaud Buchholz, Application Engineering Expert at SAP for the last 12 years,
+a good chunk of them in UI5. I've spoken at UI5con and Devtoberfest, co-authored
+*Testing SAPUI5 Applications* and *Clean SAPUI5*, and I'm the principal maintainer
+of `ui5-test-runner`: an open-source tool a hundred internal and external teams
+run in their CI pipelines. Quality engineering and testing are my area: I've spent
+years on how you make UI5 applications genuinely testable, and more recently on how
+you build and maintain a tool at that scale *with* AI in the loop without letting
+quality slip. This talk is the hard truth: what helped, what burned me, and the
+guardrails that made the difference.
+
+## How to get involved
+
+`ui5-test-runner` is open source and actively maintained, come kick the tires:
+
+- **Try it:** `npm install -g ui5-test-runner`, point it at your UI5 test suite.
+  See [npmjs.com/package/ui5-test-runner](https://www.npmjs.com/package/ui5-test-runner).
+- **Explore / report / contribute:** the repo is
+  [github.com/ArnaudBuchholz/ui5-test-runner](https://github.com/ArnaudBuchholz/ui5-test-runner)
+  — issues and PRs welcome; start with `CONTRIBUTING.md`. The 14 ADRs under
+  `docs/adr/` are the map of how the project is meant to evolve, so a contribution
+  has something concrete to align with.
+- **Use the MCP server yourself:** run `ui5-test-runner --mcp` and point your AI
+  assistant at it: the docs answer migration and configuration questions
+  directly. Feedback on where it falls short is especially valuable.
+- **Steal the patterns:** the single-source-of-truth option docs, the contract
+  test suite, and the LLM-as-judge harness are all in the open repo to copy into
+  your own project.
+- **Feedback loop:** for a tool this many teams depend on, feedback *is* the
+  point, tell me what breaks or what's missing.
+
+## Learning Recommendation
+
+**Book:** [*Clean SAPUI5*](https://community.sap.com/t5/technology-blog-posts-by-sap/clean-sapui5/ba-p/13530692)
+— readable, maintainable code is the foundation of sustainable development.
+Building on *Clean Code* (Robert C. Martin) and other best-practice sources, it is
+a guide to cleaner JavaScript and SAPUI5 that boosts quality, maintainability, and
+testability — the same end this whole rebuild served.
+
+**Blog post:** 
+- [*reserve: testing UI5*](https://arnaud-buchholz.medium.com/reserve-testing-ui5-85187d5eb7f1)
+  my original write-up of the concept behind `ui5-test-runner`, for the backstory
+  of where this all started.
+- Pair it with [*Building with AI without losing control: the ui5-test-runner v6 rewrite*](./2026-11%20Quality%20Newsletter.md) for the applied, AI-in-the-loop version.
+
+**Podcast:** UI5ers live episodes on `ui5-test-runner`:
+- [UI5ers live #44 — Exploring alternatives to UI5 Test Runner: UI5 Test Runner and wdio-qunit-service](https://www.youtube.com/watch?v=9yKep9YmYS4)
+- [UI5ers live #64 — ui5-test-runner v6 + Easy-UI5 template updates](https://www.youtube.com/live/dX7QFpdoNn4)
+
+**Kata / Hands-on:**
+- *In the [repository](https://github.com/ArnaudBuchholz/ui5-test-runner):* add a new CLI option end-to-end using the `/add-option`
+  workflow — write the markdown doc, run `make options`, and watch the CLI code,
+  validators, docs, and knowledge base all regenerate from your one file.
+- *Transferable:* pick a risky module in your own project. Write a one-page ADR
+  for it and a contract test, *then* ask an AI assistant to implement it without
+  touching the test. Notice how the review question changes from "does this look
+  right?" to "does this honor the decision?"
+
+**Specific Slack Channel for asking questions:**
+- [ui5-test-runner/issues](https://github.com/ArnaudBuchholz/ui5-test-runner/issues)
