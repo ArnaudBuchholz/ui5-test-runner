@@ -17,6 +17,7 @@ type GenericLogSource =
   | 'selenium-webdriver'
   | 'server'
   | 'server/unhandled'
+  | 'setup'
   | 'thread'
   | 'webdriverio';
 

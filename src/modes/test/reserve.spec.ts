@@ -162,6 +162,40 @@ describe('buildREserveConfiguration', () => {
     });
   });
 
+  describe('local ui5 path', () => {
+    it('serves resources from a local path using a file mapping', async () => {
+      const config = {
+        ...BASE_CONFIG,
+        ui5: '/home/test/.cache/ui5-test-runner/ui5/1.120.0'
+      } as unknown as Configuration;
+      const result = await buildREserveConfiguration(config);
+      const mappings = result.mappings as Array<{ cwd?: string; file?: string; match?: unknown }>;
+      const localMapping = mappings.find(
+        (m) => m.cwd === '/home/test/.cache/ui5-test-runner/ui5/1.120.0' && m.file === '$1'
+      );
+      expect(localMapping).toBeDefined();
+    });
+
+    it('does not create a URL proxy mapping for local ui5 path', async () => {
+      const config = {
+        ...BASE_CONFIG,
+        ui5: '/home/test/.cache/ui5-test-runner/ui5/1.120.0'
+      } as unknown as Configuration;
+      const result = await buildREserveConfiguration(config);
+      const mappings = result.mappings as Array<{ url?: string }>;
+      const urlMapping = mappings.find(({ url }) => url !== undefined);
+      expect(urlMapping).toBeUndefined();
+    });
+
+    it('uses URL proxy when ui5 is https://ui5.sap.com (the default)', async () => {
+      const config = { ...BASE_CONFIG, ui5: 'https://ui5.sap.com' } as unknown as Configuration;
+      const result = await buildREserveConfiguration(config);
+      const mappings = result.mappings as Array<{ url?: string }>;
+      const urlMapping = mappings.find(({ url }) => url?.startsWith('https://ui5.sap.com'));
+      expect(urlMapping).toBeDefined();
+    });
+  });
+
   describe('coverage mappings', () => {
     it('includes an instrumented cwd mapping when coverage is true', async () => {
       const config = { ...BASE_CONFIG, ui5: 'https://ui5.sap.com/', coverage: true } as unknown as Configuration;

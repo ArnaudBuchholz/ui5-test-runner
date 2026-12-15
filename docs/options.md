@@ -77,6 +77,7 @@ relations:
 |[log](options/log.md)|--log||fs-entry|path to a .logz trace file produced by a previous run; activates log viewer mode|
 |[logDump](options/logDump.md)|--log-dump||boolean|dump all traces to stdout instead of opening a browser (requires --log)|
 |[logFilter](options/logFilter.md)|--log-filter|-lf|string|JavaScript expression (using punyexpr) to filter logs for dumping with --log-dump|
+|[mavenUrl](options/mavenUrl.md)|--maven-url||url|base URL of the Maven artifact repository; required when --use-pom is set|
 |[mcp](options/mcp.md)|--mcp||boolean|start a documentation-only MCP server that lets an MCP client answer questions about ui5-test-runner|
 |[noBanner](options/noBanner.md)|--no-banner||boolean|do not display the startup banner (logo) and environment information|
 |[noNpmInstall](options/noNpmInstall.md)|--no-npm-install||boolean|prevent any NPM install|
@@ -101,7 +102,9 @@ relations:
 |[startTimeout](options/startTimeout.md)|--start-timeout||timeout|maximum waiting time for the start command to become ready|
 |[startWaitMethod](options/startWaitMethod.md)|--start-wait-method||string|HTTP method used when polling the startWaitUrl|
 |[startWaitUrl](options/startWaitUrl.md)|--start-wait-url||url|URL to poll after the start command is executed|
-|[ui5](options/ui5.md)|--ui5||url|URL of the UI5 CDN used in legacy mode to serve the UI5 framework resources|
+|[ui5](options/ui5.md)|--ui5||ui5-source|URL of the UI5 CDN used in legacy mode to serve the UI5 framework resources, or a version number to download and cache the SDK locally|
+|[ui5CdnUrl](options/ui5CdnUrl.md)|--ui5-cdn-url||string|URL template for downloading the SAP UI5 SDK; {version} is replaced by the version given to --ui5|
 |[url](options/url.md)|--url|-u|url|URL of the page to test|
+|[usePom](options/usePom.md)|--use-pom||boolean|before starting the server, read pom.xml relative to --cwd, download Maven dependency sources, and inject them as --lib entries|
 |[version](options/version.md)|--version||boolean|display version|
 |[watch](options/watch.md)|--watch||boolean|watch for file changes and automatically reload|
