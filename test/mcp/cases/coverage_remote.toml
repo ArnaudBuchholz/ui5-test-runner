@@ -1,0 +1,14 @@
+[user]
+question="""
+I'm using ui5-test-runner v6 in remote mode with @ui5/middleware-code-coverage. My ui5-test-runner.json has:
+{
+  "coverage": true,
+  "coverageReporters": "lcovonly",
+  "start": "ui5 serve",
+  "url": "http://localhost:8080/test/testsuite.qunit.html"
+}
+Tests run fine but the generated lcov.info file is empty. What am I missing?
+"""
+
+[expected]
+coverage_source_dir = "it should tell the user to add coverageSourceDir pointing to the local source directory (e.g. '.') because v6 does not download sources from the remote server"

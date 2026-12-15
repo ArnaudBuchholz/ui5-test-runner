@@ -127,6 +127,8 @@ It is possible to extract code coverage using the `remote` mode.
 
 ### JavaScript `@ui5/cli` projects : `@ui5/middleware-code-coverage`
 
+> **Required**: set [`--coverage-source-dir`](./options/coverageSourceDir.md) (config key `coverageSourceDir`) to the local directory containing your application sources — typically `.` (the project root). Without this, `nyc` has no sources to map coverage data against and the report will be empty even when the middleware correctly instruments the code.
+
 The [`@ui5/middleware-code-coverage`](https://www.npmjs.com/package/@ui5/middleware-code-coverage) middleware is capable of instrumenting the source files on the fly (by adding `?instrument=true` to the URL of the file).
 
 According to the documentation, the coverage information can be leveraged only from UI5 1.113 thanks to `qunit-coverage-istanbul.js` which adds the URL parameter dynamically.
@@ -155,7 +157,27 @@ server:
         - "resources/"
 ```
 
-**Implementation note** : unlike the expected usage of the middleware, `ui5-test-runner` generates the coverage report. It forces the runner to download all the covered source files locally to ensure the report can be generated.
+**Implementation note** : `ui5-test-runner` generates the coverage report from local source files. Unlike version 5, the runner does **not** download sources from the remote server — set [`--coverage-source-dir`](./options/coverageSourceDir.md) to the local directory containing your application sources (typically `.` for projects using `@ui5/middleware-code-coverage`). This directory is passed as the `cwd` to `nyc report`.
+
+To match the version 5 behavior of only reporting files that were actually executed during the test run (rather than all files under `coverageSourceDir`), set `"all": false` in `.nycrc.json`:
+
+```json
+{
+  "all": false
+}
+```
+
+A minimal `ui5-test-runner.json` for this setup:
+
+```json
+{
+  "coverage": true,
+  "coverageReporters": "lcovonly",
+  "coverageSourceDir": ".",
+  "start": "ui5 serve",
+  "url": "http://localhost:8080/test/testsuite.qunit.html"
+}
+```
 
 ### TypeScript `@ui5/cli` projects
 

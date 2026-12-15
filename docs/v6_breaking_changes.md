@@ -20,6 +20,8 @@ relations:
     - options/endOverrideExitCode
     - options/start
     - options/coverage
+    - options/coverageSourceDir
+    - options/coverageSettings
     - options/screenshot
     - options/driver
     - options/browser
@@ -32,6 +34,7 @@ relations:
   see-also:
     - v5_options
     - report
+    - coverage
     - options/junitXmlFilename
 ---
 # version 6 breaking changes
@@ -150,6 +153,45 @@ ui5-test-runner --url http://host/test/testsuite.qunit.html --browser-basic-auth
 ```
 
 ## Options
+
+### Coverage in remote mode
+
+> **⛔ Applicability gate — check first, before reading any further in this section.**
+>
+> This section applies when the project uses **remote mode** with coverage enabled — that is, when it sets `--url` (or `url` in the config) pointing to an external server **and** sets `--coverage` (or `"coverage": true`).
+>
+> * **Remote mode with coverage not in use → STOP.** Skip this section entirely.
+> * **Remote mode with coverage in use → continue reading below.**
+
+In version 5, when running in remote mode the runner automatically fetched every instrumented source file from the remote server and stored it locally so that `nyc` could generate the coverage report.
+
+**This automatic download has been removed in version 6.** The runner no longer downloads source files from the remote server.
+
+To restore working coverage in remote mode:
+
+1. **Set [`--coverage-source-dir`](./options/coverageSourceDir.md)** (config key `coverageSourceDir`) to the local directory that contains your application source files — typically the project root (`.`) when using `@ui5/middleware-code-coverage`, or `./webapp` for projects where sources live in that folder.
+
+2. **Optionally, set `"all": false` in `.nycrc.json`** (the file pointed to by [`--coverage-settings`](./options/coverageSettings.md), defaulting to `.nycrc.json` in the working directory). This matches the version 5 behavior of only reporting coverage for files that were actually executed during the test run, rather than including every file under `coverageSourceDir` with 0% coverage.
+
+```json
+{
+  "all": false
+}
+```
+
+**Minimal `ui5-test-runner.json` for remote mode with coverage:**
+
+```json
+{
+  "coverage": true,
+  "coverageReporters": "lcovonly",
+  "coverageSourceDir": ".",
+  "start": "ui5 serve",
+  "url": "http://localhost:8080/test/testsuite.qunit.html"
+}
+```
+
+The `excludePatterns` setting in `@ui5/middleware-code-coverage` controls which files the **server** instruments. Files excluded there are never sent with coverage data, so they will not appear in the final report regardless of the local `--coverage-source-dir` contents. Use `exclude` in `.nycrc.json` only if you need to exclude files that the server does instrument from the final `nyc` report.
 
 ### Drop of experimental options
 
