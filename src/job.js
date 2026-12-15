@@ -323,7 +323,7 @@ function finalize (job) {
 
   if (job.watchFolder) {
     job.watch = true
-    job.watchFolder = updateToAbsolute(job.watchFolder)
+    updateToAbsolute('watchFolder')
   } else if (job.watch) {
     job.watchFolder = job.webapp
   }

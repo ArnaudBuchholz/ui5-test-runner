@@ -233,12 +233,19 @@ function browserIssue (job, { type, url, code, dir }) {
   log(job, p`│ dir  │ ${pad.lt(dir)} │`)
   log(job, p`├──────┴─${pad.x('─')}──┤`)
 
-  const stderr = readFileSync(join(dir, 'stderr.txt')).toString().trim()
+  const readOutput = name => {
+    try {
+      return readFileSync(join(dir, name)).toString()
+    } catch (e) {
+      return '' // report folder may have been removed (e.g. by a watch rerun)
+    }
+  }
+  const stderr = readOutput('stderr.txt').trim()
   if (stderr.length !== 0) {
     log(job, p`│ Error output (${stderr.length}) ${pad.x(' ')} │`)
     log(job, p`│ ${pad.w(stderr)} │`)
   } else {
-    const stdout = readFileSync(join(dir, 'stdout.txt')).toString()
+    const stdout = readOutput('stdout.txt')
     if (stdout.length !== 0) {
       log(job, p`│ Standard output (${stderr.length}), last 10 lines... ${pad.x(' ')} │`)
       log(job, p`│ ${pad.w('...')} │`)

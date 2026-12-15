@@ -257,6 +257,24 @@ describe('job', () => {
       })).toThrow()
     })
 
+    describe('watch', () => {
+      it('watches the webapp folder by default', () => {
+        const job = buildJob({ watch: true })
+        expect(job.watch).toStrictEqual(true)
+        expect(job.watchFolder).toStrictEqual(job.webapp)
+      })
+
+      it('enables watch and resolves a relative watch folder', () => {
+        const job = buildJob({ watchFolder: 'webapp/lib' })
+        expect(job.watch).toStrictEqual(true)
+        expect(job.watchFolder).toStrictEqual(join(cwd, 'webapp/lib'))
+      })
+
+      it('fails if the watch folder does not exist', () => {
+        expect(() => buildJob({ watchFolder: 'not_a_folder' })).toThrow()
+      })
+    })
+
     it('fails on a missing folder (does not exist)', () => {
       expect(() => buildJob({
         webapp: 'not_a_folder'

@@ -8,7 +8,7 @@ const { getPageTimeout, pageTimedOut } = require('./timeout')
 const { getOutput, newProgress } = require('./output')
 const { resolvePackage } = require('./npm')
 const { UTRError } = require('./error')
-const { $browsers } = require('./symbols')
+const { $browsers, $childProcesses } = require('./symbols')
 
 let lastScreenshotId = 0
 const screenshots = {}
@@ -40,11 +40,16 @@ async function instantiate (job, config) {
       ...job.env
     }
   })
+  if (!job[$childProcesses]) {
+    job[$childProcesses] = new Set()
+  }
+  job[$childProcesses].add(childProcess)
   const { promise, resolve } = allocPromise()
   childProcess.on('close', async code => {
+    job[$childProcesses].delete(childProcess)
     await stdout.close()
     await stderr.close()
-    if (code !== 0) {
+    if (code !== 0 && !childProcess.terminated) {
       getOutput(job).browserFailed(url, code, dir)
     }
     resolve(code)
@@ -316,4 +321,28 @@ async function stop (job, url, retry = false) {
   }
 }
 
-module.exports = { probe, start, screenshot, stop }
+async function waitForClose (job, childProcess) {
+  const { promise: closeTimeout, resolve } = allocPromise()
+  const timeoutId = setTimeout(resolve, job.browserCloseTimeout)
+  await Promise.race([
+    childProcess.closed,
+    closeTimeout
+  ])
+  clearTimeout(timeoutId)
+  return !job[$childProcesses].has(childProcess)
+}
+
+// Wait for all browser child processes to be closed, kill the remaining ones after browserCloseTimeout
+async function terminate (job) {
+  const childProcesses = [...(job[$childProcesses] || [])]
+  await Promise.all(childProcesses.map(async childProcess => {
+    if (!await waitForClose(job, childProcess)) {
+      getOutput(job).debug('browsers/terminate', 'killing', childProcess.pid)
+      childProcess.terminated = true
+      childProcess.kill()
+      await waitForClose(job, childProcess)
+    }
+  }))
+}
+
+module.exports = { probe, start, screenshot, stop, terminate }
