@@ -1,11 +1,12 @@
 const { join } = require('path')
 const { mock } = require('child_process')
 const jobFactory = require('./job')
-const { probe, start, stop, screenshot } = require('./browsers')
+const { probe, start, stop, screenshot, terminate } = require('./browsers')
 const { $browsers } = require('./symbols')
 const { readFile, writeFile, stat } = require('fs/promises')
 const { createDir, recreateDir, allocPromise, filename } = require('./tools')
 const { UTRError } = require('./error')
+const { getOutput } = require('./output')
 
 const cwd = '/test/project'
 const tmp = join(__dirname, '../tmp')
@@ -456,6 +457,66 @@ describe('src/browser', () => {
       await waitingForReady
       await stop(job, '/test.html')
       await started
+    })
+  })
+
+  describe('terminate', () => {
+    beforeEach(() => {
+      remainingChildProcess = undefined
+      job.browserCapabilities = {}
+    })
+
+    it('resolves immediately when no browser was started', async () => {
+      await terminate(job)
+    })
+
+    it('waits for a browser that is still closing after stop (#watch rerun)', async () => {
+      let childProcess
+      mock({
+        api: 'fork',
+        scriptPath: job.browser,
+        exec: async cp => {
+          childProcess = cp
+          setTimeout(() => stop(job, '/test.html'), 0)
+        },
+        close: false
+      })
+      job.browserCloseTimeout = 10
+      await start(job, '/test.html') // stop returns after browserCloseTimeout, process still alive
+      expect(childProcess.connected).toStrictEqual(true)
+      job.browserCloseTimeout = 1000
+      setTimeout(() => childProcess.close(), 50)
+      await terminate(job)
+      expect(childProcess.connected).toStrictEqual(false)
+      expect(childProcess.killed).toStrictEqual(false)
+    })
+
+    it('kills a browser that does not close and does not report it as failed', async () => {
+      let childProcess
+      mock({
+        api: 'fork',
+        scriptPath: job.browser,
+        exec: async cp => {
+          childProcess = cp
+          cp.kill = () => cp.close(1)
+          setTimeout(() => stop(job, '/test.html'), 0)
+        },
+        close: false
+      })
+      job.browserCloseTimeout = 10
+      await start(job, '/test.html')
+      const browserFailed = jest.spyOn(getOutput(job), 'browserFailed')
+      try {
+        await terminate(job)
+        expect(childProcess.connected).toStrictEqual(false)
+        expect(browserFailed).not.toHaveBeenCalled()
+      } finally {
+        browserFailed.mockRestore()
+      }
+    })
+
+    it('does not crash when reporting a failed browser whose folder was removed', () => {
+      expect(() => getOutput(job).browserFailed('/test.html', 1, join(tmp, 'browser/does-not-exist'))).not.toThrow()
     })
   })
 

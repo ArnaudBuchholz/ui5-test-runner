@@ -9,7 +9,7 @@ const { execute } = require('./src/tests')
 const { fromCmdLine } = require('./src/job')
 const { getOutput } = require('./src/output')
 const { preload } = require('./src/ui5')
-const { probe: probeBrowser } = require('./src/browsers')
+const { probe: probeBrowser, terminate: terminateBrowsers } = require('./src/browsers')
 const { recreateDir, allocPromise } = require('./src/tools')
 const reserveConfigurationFactory = require('./src/reserve')
 const { start } = require('./src/start')
@@ -123,6 +123,8 @@ async function main () {
         running = true
         do {
           rerun = false
+          // Browsers of the previous run may still be closing, wait for them before cleaning their report folders
+          await terminateBrowsers(job)
           await recreateDir(job.reportDir)
           await notifyAndExecuteTests(job)
         } while (rerun)
